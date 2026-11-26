@@ -26,6 +26,7 @@ import { requiredRoles } from "@/lib/portal/fields";
 import { isActiveStage } from "@/lib/portal/status";
 import {
   APPLICANT_ATTACHMENT_ROLES,
+  APPLICANT_FORM_ROLE,
   STAFF_ATTACHMENT_ROLES,
   isStaffRole,
   requestTitle,
@@ -90,6 +91,9 @@ function RequestPage() {
   const canAct = !isApplicant && (detail.allowed_transitions.length > 0 || detail.can_issue_letter);
   const required = requiredRoles(request.kind, !!request.related_request_id);
   const present = new Set(detail.attachments.map((a) => a.role));
+  // Once the paper-signed form is uploaded, the blank one is no longer offered.
+  const formRole = APPLICANT_FORM_ROLE[request.kind];
+  const formUploaded = formRole !== null && present.has(formRole);
   const missingRequired = required.filter((role) => !present.has(role));
   // Applicants print their own draft too: the plan form is signed on paper before submitting.
   const canPrint = !["draft", "returned"].includes(request.status) || isApplicant;
@@ -142,19 +146,23 @@ function RequestPage() {
       {request.status === "draft" && isApplicant && (
         <Alert variant="pending">{t("ui.draftBanner")}</Alert>
       )}
-      {request.kind === "research_plan" && detail.can_edit && (
-        <Alert variant="info">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{t("forms.planSignHint")}</span>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/portal/requests/${request.id}/print`} />}>
-                <Printer className="size-4" aria-hidden />
-                {t("forms.downloadFilled")}
-              </Button>
-              <OfficialFormButton kind={request.kind} />
+      {formRole && detail.can_edit && isApplicant && (
+        formUploaded ? (
+          <Alert variant="success">{t("forms.formUploaded")}</Alert>
+        ) : (
+          <Alert variant="info">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{t("forms.signHint")}</span>
+              <div className="flex flex-wrap gap-2">
+                <OfficialFormButton kind={request.kind} />
+                <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/portal/requests/${request.id}/print`} />}>
+                  <Printer className="size-4" aria-hidden />
+                  {t("forms.downloadFilled")}
+                </Button>
+              </div>
             </div>
-          </div>
-        </Alert>
+          </Alert>
+        )
       )}
       {request.status === "returned" && isApplicant && (
         <Alert variant="warning">{t("ui.returnedBanner")}</Alert>

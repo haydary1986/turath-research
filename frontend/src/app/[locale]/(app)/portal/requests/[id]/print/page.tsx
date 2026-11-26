@@ -9,7 +9,8 @@ import { RequestSummary } from "@/components/portal/request-summary";
 import { useRequestDetail } from "@/components/portal/use-request-detail";
 import { UniversityLogo } from "@/components/brand/university-logo";
 
-const COMMITTEE_SLOTS = [1, 2, 3];
+// The department scientific committee has five members, each signing on the form.
+const COMMITTEE_SLOTS = [1, 2, 3, 4, 5];
 
 function PrintForm() {
   const params = useParams<{ id: string }>();
@@ -76,9 +77,9 @@ function PrintForm() {
           </div>
         </div>
 
-        <div className="mt-12 grid grid-cols-2 gap-8 text-center text-sm">
+        {/* Scientific affairs approves electronically in the portal, so only the dean signs here. */}
+        <div className="mx-auto mt-12 max-w-sm text-center text-sm">
           <div className="h-28 rounded border border-dashed border-black pt-2">{t("print.deanBox")}</div>
-          <div className="h-28 rounded border border-dashed border-black pt-2">{t("print.saBox")}</div>
         </div>
       </div>
     </div>

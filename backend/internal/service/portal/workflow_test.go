@@ -9,12 +9,13 @@ func TestCanTransition(t *testing.T) {
 		from, to string
 		want     bool
 	}{
-		{"draft submits to dean", KindResearchPlan, StatusDraft, StatusPendingDean, true},
-		{"returned resubmits to dean", KindJournalVerification, StatusReturned, StatusPendingDean, true},
-		{"submit cannot skip the dean", KindResearchPlan, StatusDraft, StatusPending, false},
-		{"dean forwards to scientific affairs", KindResearchPlan, StatusPendingDean, StatusPending, true},
-		{"dean returns", KindResearchPlan, StatusPendingDean, StatusReturned, true},
-		{"dean cannot decide", KindResearchPlan, StatusPendingDean, StatusApproved, false},
+		// The dean approves on the paper form, so submitting goes straight to scientific affairs.
+		{"draft submits to scientific affairs", KindResearchPlan, StatusDraft, StatusPending, true},
+		{"returned resubmits to scientific affairs", KindJournalVerification, StatusReturned, StatusPending, true},
+		{"no dean stage on submit", KindResearchPlan, StatusDraft, StatusPendingDean, false},
+		{"no dean stage on resubmit", KindAppreciationLetter, StatusReturned, StatusPendingDean, false},
+		{"sa returns to the applicant", KindResearchPlan, StatusPending, StatusReturned, true},
+		{"submit cannot reach a decision", KindResearchPlan, StatusDraft, StatusApproved, false},
 		{"sa raises recommendation", KindResearchPlan, StatusPending, StatusPendingVP, true},
 		{"sa cannot finalize alone", KindResearchPlan, StatusPending, StatusApproved, false},
 		{"vp confirms approval", KindResearchPlan, StatusPendingVP, StatusApproved, true},
@@ -224,7 +225,7 @@ func TestIsActiveStage(t *testing.T) {
 
 func TestQueueStatuses(t *testing.T) {
 	cases := map[string]int{
-		RoleAdmin: 5, RoleCollegeDean: 1, RoleScientificAffairs: 3, RoleVPResearch: 1,
+		RoleAdmin: 4, RoleCollegeDean: 0, RoleScientificAffairs: 3, RoleVPResearch: 1,
 		RoleDepartmentHead: 0, RoleResearcher: 0,
 	}
 	for role, want := range cases {

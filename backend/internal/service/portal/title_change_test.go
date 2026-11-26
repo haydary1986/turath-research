@@ -40,8 +40,8 @@ func TestFirstStage(t *testing.T) {
 		t.Fatal("title change starts at scientific affairs")
 	}
 	for _, kind := range []string{KindResearchPlan, KindJournalVerification, KindAppreciationLetter} {
-		if FirstStage(kind) != StatusPendingDean {
-			t.Fatalf("%s must start at the dean", kind)
+		if FirstStage(kind) != StatusPending {
+			t.Fatalf("%s must start at scientific affairs (the dean signs the paper form)", kind)
 		}
 		if !CanTransition(kind, StatusDraft, FirstStage(kind)) {
 			t.Fatalf("%s cannot reach its first stage", kind)

@@ -18,12 +18,10 @@ const (
 	coResearcherPrefix   = "co_researcher_"
 )
 
-// FirstStage is the status a request enters when submitted.
-func FirstStage(kind string) string {
-	if kind == KindTitleChange {
-		return StatusPending
-	}
-	return StatusPendingDean
+// FirstStage is the status a request enters when submitted: scientific affairs, for
+// every kind (the dean's approval is on the uploaded paper form).
+func FirstStage(string) string {
+	return StatusPending
 }
 
 // CoResearcherKey names the detail field holding the n-th (1-based) co-researcher.

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  Handshake,
   ArrowLeftRight,
   LayoutDashboard,
   Users,
@@ -60,7 +61,8 @@ interface NavSection {
 }
 
 const REVIEW_QUEUE_HREF = "/portal/requests?queue=true";
-const REVIEWING_ROLES = ["admin", "college_dean", "scientific_affairs", "vp_research"];
+// The dean approves on the paper form, so deans have no review queue in the portal.
+const REVIEWING_ROLES = ["admin", "scientific_affairs", "vp_research"];
 const QUEUE_REFRESH_MS = 5 * 60 * 1000;
 
 /** A link is active on its own page and its sub-pages; query links (the review queue) never claim it. */
@@ -139,13 +141,17 @@ export function AppSidebar() {
   const mounted = useHydrated();
   // Re-reads the user (role, college) and responsibilities: on mount, every few minutes, on focus.
   useSessionRefresh();
-  const holdsResponsibilities = useMyResponsibilities().length > 0;
+  const responsibilities = useMyResponsibilities();
+  const holdsResponsibilities = responsibilities.length > 0;
 
   const reviewer = mounted && !!role && REVIEWING_ROLES.includes(role);
   const staff = mounted && isStaffRole(role);
   const admin = mounted && role === "admin";
   const siteManager = mounted && canManageSite(role);
   const queueCount = useQueueCount(reviewer);
+  // The register is read by staff and deans, and kept by the local-agreements responsibility.
+  const seesAgreements = mounted && (staff || role === "college_dean"
+    || responsibilities.some((r) => r.category === "local_agreements"));
 
   const sections: NavSection[] = [
     {
@@ -168,6 +174,7 @@ export function AppSidebar() {
       items: [
         ...(staff ? [] : [{ href: "/portal/requests", label: ui("myRequests"), icon: FilePlus2 }]),
         { href: "/portal/activities", label: pt("activities"), icon: CalendarDays },
+        ...(seesAgreements ? [{ href: "/portal/agreements", label: pt("agreements"), icon: Handshake }] : []),
         { href: "/portal/profile", label: pt("profile"), icon: BookUser },
         ...(mounted && holdsResponsibilities
           ? [{ href: "/portal/responsibilities", label: pt("myResponsibilities"), icon: ClipboardCheck }]

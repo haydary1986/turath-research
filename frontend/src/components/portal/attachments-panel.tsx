@@ -40,6 +40,11 @@ function formatSize(bytes: number): string {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** A quick client-side check by type and extension; the server sniffs the actual bytes. */
+function isPdfName(file: File): boolean {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
 export function AttachmentsPanel({
   requestId,
   attachments,
@@ -57,6 +62,13 @@ export function AttachmentsPanel({
   async function handleFile(role: string, file: File | undefined) {
     if (!file) return;
     setError("");
+    // Attachments are PDF only (the server checks the real content too).
+    if (!isPdfName(file)) {
+      setError(t("errors.pdf_required"));
+      const input = inputs.current[role];
+      if (input) input.value = "";
+      return;
+    }
     setBusyRole(role);
     try {
       await api.upload(`/api/v1/portal/requests/${requestId}/files?role=${role}`, file);
@@ -122,7 +134,7 @@ export function AttachmentsPanel({
                       inputs.current[role] = el;
                     }}
                     type="file"
-                    accept="application/pdf,image/png,image/jpeg"
+                    accept="application/pdf,.pdf"
                     className="hidden"
                     onChange={(e) => handleFile(role, e.target.files?.[0])}
                   />

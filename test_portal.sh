@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end test of the scientific affairs portal API with the 4-stage approval chain:
-# researcher submits -> college dean (initial approval) -> scientific affairs (recommendation)
+# researcher submits (dean and committee sign the paper form) -> scientific affairs (recommendation)
 # -> VP (confirmation) -> clerical steps (signatures / letter issue).
 # Needs ALLOW_PASSWORD_REGISTER=true on the backend (docker compose up -d with that env) to create test users.
 set -u
@@ -70,11 +70,9 @@ call PUT "/portal/requests/$PLAN" "$RES" "{\"title_ar\":\"بحث\",\"title_en\":
 [ "$(echo "$BODY" | jq_ "d['data']['doi']")" = "None" ] && ok "plan never stores a DOI" || bad "plan doi" "$BODY"
 upload "/portal/requests/$PLAN/files?role=research_form" "$RES" "$TMP/doc.pdf"; expect "signed plan form uploaded" 201
 call POST "/portal/requests/$PLAN/submit" "$RES"; expect "plan submitted" 200
-[ "$(echo "$BODY" | jq_ "d['data']['status']")" = "pending_dean" ] && ok "submission lands with the dean" || bad "status" "$BODY"
-call POST "/portal/requests/$PLAN/transition" "$SA" '{"to":"pending"}'; expect "SA cannot act at dean stage" 403
-call POST "/portal/requests/$PLAN/transition" "$DEAN2" '{"to":"pending"}'; expect "dean of another college blocked" 404
-call POST "/portal/requests/$PLAN/transition" "$DEAN" '{"to":"approved"}'; expect "dean cannot decide outcome" 409
-call POST "/portal/requests/$PLAN/transition" "$DEAN" '{"to":"pending"}'; expect "dean initial approval" 200
+[ "$(echo "$BODY" | jq_ "d['data']['status']")" = "pending" ] && ok "submission goes straight to scientific affairs (the dean signs on paper)" || bad "status" "$BODY"
+call POST "/portal/requests/$PLAN/transition" "$DEAN2" '{"to":"returned","note":"x"}'; expect "dean of another college blocked" 404
+call POST "/portal/requests/$PLAN/transition" "$DEAN" '{"to":"returned","note":"x"}'; expect "dean has no stage to act on" 403
 call POST "/portal/requests/$PLAN/transition" "$DEAN" '{"to":"pending_vp","decision":"approved"}'; expect "dean cannot act at SA stage" 403
 call POST "/portal/requests/$PLAN/transition" "$SA" '{"to":"approved"}'; expect "SA cannot finalize alone" 409
 call POST "/portal/requests/$PLAN/transition" "$SA" '{"to":"pending_vp"}'; expect "recommendation needs a decision" 422
@@ -85,7 +83,7 @@ call POST "/portal/requests/$PLAN/transition" "$VP" '{"to":"rejected","note":"x"
 call POST "/portal/requests/$PLAN/transition" "$RES" '{"to":"approved"}'; expect "researcher cannot act" 403
 call POST "/portal/requests/$PLAN/transition" "$VP" '{"to":"approved"}'; expect "VP confirms approval" 200
 call GET "/portal/requests/$PLAN" "$RES"
-[ "$(echo "$BODY" | jq_ "len(d['data']['events'])")" = "4" ] && ok "audit trail: submit→dean→SA→VP" || bad "events" "$BODY"
+[ "$(echo "$BODY" | jq_ "len(d['data']['events'])")" = "3" ] && ok "audit trail: submit→SA→VP" || bad "events" "$BODY"
 
 echo "== research plan: co-researchers =="
 co_plan() { call POST /portal/requests "$RES" "{\"kind\":\"research_plan\",\"title_ar\":\"مشترك\",\"title_en\":\"Joint\",\"college_id\":\"$COLLEGE\",\"details\":$1}"
@@ -126,8 +124,7 @@ call POST /portal/requests "$RES" "{\"kind\":\"journal_verification\",\"title_en
 JV=$(echo "$BODY" | jq_ "d['data']['id']")
 call POST /portal/requests "$RES" "{\"kind\":\"journal_verification\",\"title_en\":\"dup\",\"doi\":\"$DOI\",\"college_id\":\"$COLLEGE\",\"details\":$DETAILS}"; expect "duplicate DOI blocked" 409
 call POST "/portal/requests/$JV/submit" "$RES"; expect "journal submitted" 200
-call POST "/portal/requests/$JV/transition" "$DEAN" '{"to":"returned"}'; expect "dean return needs note" 422
-call POST "/portal/requests/$JV/transition" "$DEAN" '{"to":"pending"}'; expect "dean forwards journal" 200
+call POST "/portal/requests/$JV/transition" "$SA" '{"to":"returned"}'; expect "returning needs a note" 422
 call POST "/portal/requests/$JV/transition" "$SA" '{"to":"pending_vp","decision":"verified"}'; expect "SA recommends verified" 200
 call POST "/portal/requests/$JV/transition" "$VP" '{"to":"pending"}'; expect "VP send-back needs note" 422
 call POST "/portal/requests/$JV/transition" "$VP" '{"to":"pending","note":"دقق المستوعب"}'; expect "VP sends back to SA" 200
@@ -153,7 +150,6 @@ AR=$(echo "$BODY" | jq_ "d['data']['id']")
 call POST "/portal/requests/$AR/submit" "$RES"; expect "letter needs committee approval" 422
 upload "/portal/requests/$AR/files?role=committee_approval" "$RES" "$TMP/doc.pdf"; expect "committee approval uploaded" 201
 call POST "/portal/requests/$AR/submit" "$RES"; expect "letter submitted" 200
-call POST "/portal/requests/$AR/transition" "$DEAN" '{"to":"pending"}'; expect "dean forwards letter" 200
 call POST "/portal/requests/$AR/issue-letter" "$SA"; expect "cannot issue before verification" 409
 call POST "/portal/requests/$AR/transition" "$SA" '{"to":"pending_vp","decision":"verified"}'; expect "SA recommends letter" 200
 call POST "/portal/requests/$AR/transition" "$VP" '{"to":"verified"}'; expect "VP confirms letter" 200
@@ -193,7 +189,7 @@ call POST /screening "$SA" "{\"name\":\"Predatory Journal of Everything\",\"issn
 call POST /screening "$SA" "{\"name\":\"Another Name\",\"issn\":\"2049 3630\",\"classification\":\"suspended\"}"; expect "duplicate ISSN blocked (normalized)" 409
 call GET "/screening/check?issn=20493630" "$RES"
 [ "$(echo "$BODY" | jq_ "d['data']['classification']")" = "predatory" ] && ok "live check matches normalized ISSN" || bad "check" "$BODY"
-call GET "/screening/check?name=predatory  journal OF everything" "$RES"
+call GET "/screening/check?name=predatory%20%20journal%20OF%20everything" "$RES"
 [ "$(echo "$BODY" | jq_ "d['data']['matched']")" = "True" ] && ok "live check matches folded name" || bad "name check" "$BODY"
 PRED_DETAILS='{"journal_name":"Predatory Journal of Everything","publisher":"X","index_db":"scopus","publication_date":"2024-03-15","issn":"2049-3630"}'
 call POST /portal/requests "$RES" "{\"kind\":\"journal_verification\",\"title_en\":\"Flagged paper\",\"doi\":\"10.9999/flag.$RUN\",\"college_id\":\"$COLLEGE\",\"details\":$PRED_DETAILS}"; expect "flagged journal draft saved" 201
@@ -278,44 +274,39 @@ call PUT "/admin/users/$UID_" "$ADM" '{"role":"superuser"}'; expect "unknown rol
 
 echo "== stage actions on editable requests =="
 call POST /portal/requests "$RES" "{\"kind\":\"journal_verification\",\"title_en\":\"Returned\",\"doi\":\"10.9999/ret.$RUN\",\"college_id\":\"$COLLEGE\",\"details\":$DETAILS}"; RET=$(echo "$BODY" | jq_ "d['data']['id']")
-call POST "/portal/requests/$RET/submit" "$RES"; call POST "/portal/requests/$RET/transition" "$DEAN" '{"to":"returned","note":"صحح"}'; expect "dean returns request" 200
+call POST "/portal/requests/$RET/submit" "$RES"; call POST "/portal/requests/$RET/transition" "$SA" '{"to":"returned","note":"صحح"}'; expect "SA returns request" 200
 call GET "/portal/requests/$RET" "$ADM"
 [ "$(echo "$BODY" | jq_ "d['data']['allowed_transitions']")" = "[]" ] && ok "admin is offered nothing on a returned request" || bad "admin offered" "$BODY"
-call POST "/portal/requests/$RET/transition" "$ADM" '{"to":"pending_dean"}'; expect "admin cannot bypass submit validation" 409
+call POST "/portal/requests/$RET/transition" "$ADM" '{"to":"pending"}'; expect "admin cannot bypass submit validation" 409
 
 echo "== review queue =="
 call POST /portal/requests "$RES" "{\"kind\":\"research_plan\",\"title_ar\":\"صف\",\"title_en\":\"Queue\",\"college_id\":\"$COLLEGE\",\"details\":$PLAN_DETAILS}"; QP=$(echo "$BODY" | jq_ "d['data']['id']")
 upload "/portal/requests/$QP/files?role=research_form" "$RES" "$TMP/doc.pdf"
 call POST "/portal/requests/$QP/submit" "$RES"; expect "queue plan submitted" 200
 inq() { call GET "/portal/requests?queue=true&limit=50" "$1"; echo "$BODY" | jq_ "any(r['id']=='$2' for r in d['data'])"; }
-[ "$(inq "$DEAN" "$QP")" = "True" ] && ok "dean queue holds own college" || bad "dean queue" "$BODY"
-[ "$(inq "$DEAN2" "$QP")" = "False" ] && ok "other dean's queue excludes it" || bad "dean2 queue" "$BODY"
-[ "$(inq "$SA" "$QP")" = "False" ] && ok "SA queue excludes dean stage" || bad "sa queue" "$BODY"
-[ "$(inq "$ADM" "$QP")" = "True" ] && ok "admin queue includes dean stage" || bad "admin queue" "$BODY"
+[ "$(inq "$DEAN" "$QP")" = "False" ] && ok "deans have no review queue" || bad "dean queue" "$BODY"
+[ "$(inq "$ADM" "$QP")" = "True" ] && ok "admin queue includes new submissions" || bad "admin queue" "$BODY"
 call GET "/portal/requests?queue=true" "$RES"
 [ "$(echo "$BODY" | jq_ "d['meta'].get('total', 0)")" = "0" ] && ok "researcher queue is empty" || bad "res queue" "$BODY"
-call POST "/portal/requests/$QP/transition" "$DEAN" '{"to":"pending"}'
-[ "$(inq "$SA" "$QP")" = "True" ] && ok "SA queue holds pending" || bad "sa queue" "$BODY"
+[ "$(inq "$SA" "$QP")" = "True" ] && ok "SA queue holds new submissions" || bad "sa queue" "$BODY"
 call POST "/portal/requests/$QP/transition" "$SA" '{"to":"pending_vp","decision":"approved"}'
 [ "$(inq "$VP" "$QP")" = "True" ] && ok "VP queue holds pending_vp" || bad "vp queue" "$BODY"
 [ "$(sqlv "SELECT COUNT(*) FROM notifications n JOIN users u ON u.id=n.user_id WHERE u.email='$SA_EMAIL' AND n.title_en='Verified request awaiting scientific affairs'")" -ge 1 ] && ok "SA notified on verified" || bad "verified notice" "none"
 [ "$(sqlv "SELECT COUNT(*) FROM notifications n JOIN users u ON u.id=n.user_id WHERE u.email='$SA_EMAIL' AND n.title_en='Request awaiting committee signatures'")" -ge 1 ] && ok "SA notified on awaiting signatures" || bad "signatures notice" "none"
-sqlv "UPDATE users SET college_id='$COLLEGE' WHERE email='$DEAN_EMAIL'" >/dev/null
-call POST /portal/requests "$DEAN" "{\"kind\":\"research_plan\",\"title_ar\":\"للعميد\",\"title_en\":\"Dean own\",\"college_id\":\"$COLLEGE\",\"details\":$PLAN_DETAILS}"; DP=$(echo "$BODY" | jq_ "d['data']['id']")
-upload "/portal/requests/$DP/files?role=research_form" "$DEAN" "$TMP/doc.pdf"
-call POST "/portal/requests/$DP/submit" "$DEAN"; expect "dean submits own request" 200
-[ "$(inq "$DEAN" "$DP")" = "False" ] && ok "own request stays out of the queue" || bad "own in queue" "$BODY"
+call POST /portal/requests "$SA" "{\"kind\":\"research_plan\",\"title_ar\":\"للشؤون\",\"title_en\":\"SA own\",\"college_id\":\"$COLLEGE\",\"details\":$PLAN_DETAILS}"; DP=$(echo "$BODY" | jq_ "d['data']['id']")
+upload "/portal/requests/$DP/files?role=research_form" "$SA" "$TMP/doc.pdf"
+call POST "/portal/requests/$DP/submit" "$SA"; expect "scientific affairs submits own request" 200
+[ "$(inq "$SA" "$DP")" = "False" ] && ok "own request stays out of the queue" || bad "own in queue" "$BODY"
 DPNO=$(sqlv "SELECT request_no FROM portal_requests WHERE id='$DP'")
 [ "$(sqlv "SELECT COUNT(*) FROM notifications n JOIN users u ON u.id=n.user_id WHERE u.email='$ADMIN_EMAIL' AND n.title_en LIKE 'Request needs an admin%' AND n.body LIKE '%$DPNO%'")" = "1" ] && ok "admin notified when applicant holds the stage" || bad "admin notice" "none"
 
 echo "== evidence on finished requests =="
 call DELETE "/portal/files/$FILE" "$SA"; expect "SA cannot delete evidence on a completed request" 403
-upload "/portal/requests/$JV/files?role=other" "$SA" "$TMP/doc.pdf"; expect "SA cannot add files to a completed request" 403
-upload "/portal/requests/$PLAN/files?role=other" "$ADM" "$TMP/doc.pdf"; expect "admin cannot add files to an approved request" 403
+upload "/portal/requests/$JV/files?role=signed_form" "$SA" "$TMP/doc.pdf"; expect "SA cannot add files to a completed request" 403
+upload "/portal/requests/$PLAN/files?role=signed_form" "$ADM" "$TMP/doc.pdf"; expect "admin cannot add files to an approved request" 403
 
 echo "== authorship position =="
 finish_jv() { # ID
-  call POST "/portal/requests/$1/transition" "$DEAN" '{"to":"pending"}'
   call POST "/portal/requests/$1/transition" "$SA" '{"to":"pending_vp","decision":"verified"}'
   call POST "/portal/requests/$1/transition" "$VP" '{"to":"verified"}'
   call POST "/portal/requests/$1/transition" "$SA" '{"to":"awaiting_signatures"}'
@@ -1020,6 +1011,49 @@ call PUT /site "$SA" "$DEPT_SITE"; expect "department profile restored" 200
 BAD_TOOL=$(echo "$DEPT_SITE" | python3 -c "import sys,json; d=json.load(sys.stdin); d['tools'].append({'label':'x','label_en':'','url':'http://insecure.example'}); print(json.dumps(d))")
 call PUT /site "$SA" "$BAD_TOOL"; expect "a non-https tool link is refused" 422
 grep -q 'id="footer-tools"' "$TMP/dept.html" && grep -q 'href="https://www.scopus.com/sources"' "$TMP/dept.html" && grep -q 'id="footer-colleges"' "$TMP/dept.html" && ok "footer shows research tools and colleges" || bad "footer" "tools or colleges missing"
+
+echo "== PDF-only attachments, no «other» role =="
+call POST /portal/requests "$RES" "{\"kind\":\"research_plan\",\"title_ar\":\"صيغة\",\"title_en\":\"Format\",\"college_id\":\"$COLLEGE\",\"details\":$PLAN_DETAILS}"; FMT=$(echo "$BODY" | jq_ "d['data']['id']")
+upload "/portal/requests/$FMT/files?role=research_form" "$RES" "$TMP/img.png"; expect "an image attachment is refused" 415
+echo "$BODY" | grep -q "pdf_required" && ok "refusal asks for a PDF" || bad "pdf msg" "$BODY"
+upload "/portal/requests/$FMT/files?role=other" "$RES" "$TMP/doc.pdf"; expect "the «other attachment» role is gone" 400
+upload "/portal/requests/$FMT/files?role=research_form" "$RES" "$TMP/doc.pdf"; expect "the signed form uploads as PDF" 201
+
+echo "== local agreements register =="
+AG_BODY() { echo "{\"partner_name_ar\":\"$1\",\"title_ar\":\"$2\",\"type\":\"$3\",\"status\":\"active\",\"college_id\":\"$4\",\"signed_at\":\"$5\",\"expires_at\":\"$6\"}"; }
+# The local-agreements responsibility was withdrawn above; grant it again for these checks.
+call PUT "/admin/users/$HOLD2_ID/responsibilities" "$ADM" "{\"items\":[{\"category\":\"local_agreements\",\"college_id\":\"$COLLEGE2\"}]}"; expect "admin grants the local agreements responsibility again" 200
+call GET /agreements "$RES"; expect "a researcher cannot read the register" 403
+call POST /agreements "$RES" "$(AG_BODY "جامعة" "x" mou "" 2026-01-01 "")"; expect "a researcher cannot add an agreement" 403
+call POST /agreements "$SA" "$(AG_BODY "" "" marriage "" 2026-13-01 "")"; expect "invalid agreement refused" 422
+for code in partner_name_ar:required title_ar:required type:invalid signed_at:invalid_date; do
+  echo "$BODY" | grep -q "$code" && ok "agreement validation names $code" || bad "agreement validation" "$code missing in $BODY"
+done
+call POST /agreements "$SA" "$(AG_BODY "جامعة بغداد" "اتفاقية توأمة $RUN" twinning "" 2026-02-01 2026-12-20)"; expect "SA adds a university-wide twinning agreement" 201
+AG1=$(echo "$BODY" | jq_ "d['data']['id']")
+[ "$(echo "$BODY" | jq_ "d['data']['expiring_soon']")" = "True" ] && ok "an agreement ending within 90 days is flagged" || bad "expiring" "$BODY"
+call POST /agreements "$HOLD2" "$(AG_BODY "وزارة الصحة" "تدريب $RUN" training "$COLLEGE" 2026-03-01 "")"; expect "a college-scoped holder cannot add for another college" 403
+call POST /agreements "$HOLD2" "$(AG_BODY "وزارة الصحة" "تدريب $RUN" training "$COLLEGE2" 2026-03-01 "")"; expect "the holder adds an agreement for their college" 201
+AG2=$(echo "$BODY" | jq_ "d['data']['id']")
+call PUT "/agreements/$AG1" "$HOLD2" "$(AG_BODY "جامعة بغداد" "تعديل" twinning "" 2026-02-01 "")"; expect "a college-scoped holder cannot edit a university-wide agreement" 403
+call PUT "/agreements/$AG2" "$HOLD2" "$(AG_BODY "وزارة الصحة" "تدريب معدل $RUN" training "$COLLEGE2" 2026-03-01 2025-01-01)"; expect "end before signing refused" 422
+upload "/agreements/$AG1/file" "$SA" "$TMP/img.png"; expect "an agreement copy must be a PDF" 415
+upload "/agreements/$AG1/file" "$SA" "$TMP/doc.pdf"; expect "SA uploads the signed copy" 200
+AGF=$(echo "$BODY" | jq_ "d['data']['file_id']")
+CODE=$(curl -s -o /dev/null -w "%{http_code}" "$API/portal/files/$AGF" -H "Authorization: Bearer $RES"); [ "$CODE" = "404" ] && ok "a researcher cannot download an agreement copy" || bad "agreement file leak" "$CODE"
+CODE=$(curl -s -o /dev/null -w "%{http_code}" "$API/portal/files/$AGF" -H "Authorization: Bearer $DEAN"); [ "$CODE" = "200" ] && ok "a dean downloads the copy" || bad "dean file" "$CODE"
+call GET "/agreements?q=$RUN" "$SA"; expect "SA reads the register" 200
+[ "$(echo "$BODY" | jq_ "(d['data']['summary']['total'], d['data']['summary']['twinning'], d['data']['can_create'])")" = "(2, 1, True)" ] && ok "register counts agreements and twinning" || bad "summary" "$BODY"
+call GET "/agreements?q=$RUN&status=expiring" "$SA"
+[ "$(echo "$BODY" | jq_ "[a['id'] for a in d['data']['items']]")" = "['$AG1']" ] && ok "the ending-soon filter" || bad "expiring filter" "$BODY"
+call GET "/agreements?q=$RUN" "$DEAN"
+[ "$(echo "$BODY" | jq_ "sorted(a['id'] for a in d['data']['items'])")" = "['$AG1']" ] && ok "a dean sees university-wide agreements and their college's only" || bad "dean scope" "$BODY"
+call GET "/agreements?status=bogus" "$SA"; expect "unknown status filter refused" 422
+CODE=$(fs003 "from=2026-01-01&to=2026-12-31" "$SA")
+xlsx_text | grep -q "اتفاقية توأمة $RUN" && ok "FS 003 lists register agreements on the local agreements sheet" || bad "fs003 agreements" "missing"
+call DELETE "/agreements/$AG2" "$RES"; expect "a researcher cannot delete an agreement" 404
+call DELETE "/agreements/$AG1" "$SA"; expect "SA deletes an agreement" 200
+[ "$(sqlv "SELECT COUNT(*) FROM portal_files WHERE id='$AGF'")" = "0" ] && ok "its copy is removed with it" || bad "orphan copy" "left"
 
 echo "== RIS sync admin (RIS not configured locally) =="
 call GET /admin/ris-sync "$SA"; expect "scientific affairs cannot open the RIS sync" 403

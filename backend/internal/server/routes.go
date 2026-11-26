@@ -198,6 +198,13 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 			r.Get("/activities/fs003.xlsx", portalH.ExportFS003)
 			r.Post("/activities", portalH.CreateActivity)
 			r.Put("/activities/{id}", portalH.UpdateActivity)
+			// ── Local agreements register ─────────
+			// Access is decided per caller inside (staff, the local-agreements responsibility, deans).
+			r.Get("/agreements", portalH.ListAgreements)
+			r.Post("/agreements", portalH.CreateAgreement)
+			r.Put("/agreements/{id}", portalH.UpdateAgreement)
+			r.Delete("/agreements/{id}", portalH.DeleteAgreement)
+			r.Post("/agreements/{id}/file", portalH.UploadAgreementFile)
 
 			// Automatic journal check (request forms, request detail, journals page)
 			r.Get("/screening/check", portalH.CheckJournal)
@@ -218,7 +225,7 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 				// Institution-wide views of other people's applications and evidence.
 				r.Get("/promotions", sciH.ListPromotionApplications)
 				r.Get("/sabbaticals", sciH.ListSabbaticals)
-				r.Get("/agreements", sciH.ListAgreements)
+				// Agreements live in the local register (GET /agreements above, with its own access rules).
 				r.Get("/accreditation/dashboard", accredH.Dashboard)
 				r.Get("/accreditation/evidence", accredH.ListEvidence)
 				r.Get("/accreditation/recommendations", accredH.ListRecommendations)

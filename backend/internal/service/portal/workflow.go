@@ -55,33 +55,32 @@ var kindPrefix = map[string]string{
 }
 
 // transitions[kind][from] lists the statuses reachable from `from`.
-// The chain for every kind: submit -> college dean (initial approval) ->
-// scientific affairs (decision, raised as a recommendation) -> vice president
-// for research (confirms or sends back) -> clerical finishing steps.
+// The chain for every kind: submit -> scientific affairs (decision, raised as a
+// recommendation) -> vice president for research (confirms or sends back) ->
+// clerical finishing steps. The college dean's and the department scientific
+// committee's approvals are given on paper, on the official form the applicant
+// uploads before submitting, so the portal has no dean stage.
 var transitions = map[string]map[string][]string{
 	KindResearchPlan: {
-		StatusDraft:       {StatusPendingDean},
-		StatusReturned:    {StatusPendingDean},
-		StatusPendingDean: {StatusPending, StatusReturned},
-		StatusPending:     {StatusPendingVP, StatusReturned},
-		StatusPendingVP:   {StatusApproved, StatusRejected, StatusPending},
+		StatusDraft:     {StatusPending},
+		StatusReturned:  {StatusPending},
+		StatusPending:   {StatusPendingVP, StatusReturned},
+		StatusPendingVP: {StatusApproved, StatusRejected, StatusPending},
 	},
 	KindJournalVerification: {
-		StatusDraft:              {StatusPendingDean},
-		StatusReturned:           {StatusPendingDean},
-		StatusPendingDean:        {StatusPending, StatusReturned},
+		StatusDraft:              {StatusPending},
+		StatusReturned:           {StatusPending},
 		StatusPending:            {StatusPendingVP, StatusReturned},
 		StatusPendingVP:          {StatusVerified, StatusNotEligible, StatusPending},
 		StatusVerified:           {StatusAwaitingSignatures},
 		StatusAwaitingSignatures: {StatusCompleted},
 	},
 	KindAppreciationLetter: {
-		StatusDraft:       {StatusPendingDean},
-		StatusReturned:    {StatusPendingDean},
-		StatusPendingDean: {StatusPending, StatusReturned},
-		StatusPending:     {StatusPendingVP, StatusReturned},
-		StatusPendingVP:   {StatusVerified, StatusNotEligible, StatusPending},
-		StatusVerified:    {StatusIssued},
+		StatusDraft:     {StatusPending},
+		StatusReturned:  {StatusPending},
+		StatusPending:   {StatusPendingVP, StatusReturned},
+		StatusPendingVP: {StatusVerified, StatusNotEligible, StatusPending},
+		StatusVerified:  {StatusIssued},
 	},
 	// A title change is decided by scientific affairs alone.
 	KindTitleChange: {
@@ -127,9 +126,7 @@ func IsActiveStage(status string) bool {
 func QueueStatuses(role string) []string {
 	switch role {
 	case RoleAdmin:
-		return []string{StatusPendingDean, StatusPending, StatusPendingVP, StatusVerified, StatusAwaitingSignatures}
-	case RoleCollegeDean:
-		return []string{StatusPendingDean}
+		return []string{StatusPending, StatusPendingVP, StatusVerified, StatusAwaitingSignatures}
 	case RoleScientificAffairs:
 		return []string{StatusPending, StatusVerified, StatusAwaitingSignatures}
 	case RoleVPResearch:
@@ -209,10 +206,10 @@ func NormalizeDOI(raw string) string {
 }
 
 var attachmentRoles = map[string][]string{
-	KindResearchPlan:        {RoleResearchForm, RoleSignedForm, RoleOther},
-	KindJournalVerification: {RoleJournalForm, RoleCommitteeApproval, RolePublishedPaper, RoleSignedForm, RoleOther},
-	KindAppreciationLetter:  {RoleJournalForm, RoleCommitteeApproval, RolePublishedPaper, RoleOther},
-	KindTitleChange:         {RoleOther},
+	KindResearchPlan:        {RoleResearchForm, RoleSignedForm},
+	KindJournalVerification: {RoleJournalForm, RoleCommitteeApproval, RolePublishedPaper, RoleSignedForm},
+	KindAppreciationLetter:  {RoleJournalForm, RoleCommitteeApproval, RolePublishedPaper},
+	KindTitleChange:         {RoleCommitteeApproval},
 }
 
 // AllowedAttachmentRole reports whether a request kind accepts files of this role.

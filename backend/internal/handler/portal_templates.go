@@ -274,7 +274,7 @@ func (h *PortalHandler) UploadTemplateAsset(w http.ResponseWriter, r *http.Reque
 		model.RespondError(w, http.StatusBadRequest, "role must be background or signature")
 		return
 	}
-	stored, ok := h.storeUpload(w, r, portal.MaxAssetBytes, true)
+	stored, ok := h.storeUpload(w, r, portal.MaxAssetBytes, acceptImage)
 	if !ok {
 		return
 	}

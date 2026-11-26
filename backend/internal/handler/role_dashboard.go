@@ -143,8 +143,10 @@ func (h *RoleDashboardHandler) scientificAffairsDashboard(ctx context.Context, w
 	dash["pending_conferences"] = pendingConferences
 
 	var totalAgreements, activeAgreements int
-	h.db.QueryRow(ctx, `SELECT COUNT(*) FROM agreements`).Scan(&totalAgreements)
-	h.db.QueryRow(ctx, `SELECT COUNT(*) FROM agreements WHERE status = 'active'`).Scan(&activeAgreements)
+	// The local agreements register; an active agreement past its end date no longer counts as active.
+	h.db.QueryRow(ctx, `SELECT COUNT(*) FROM local_agreements`).Scan(&totalAgreements)
+	h.db.QueryRow(ctx, `SELECT COUNT(*) FROM local_agreements
+		WHERE status = 'active' AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)`).Scan(&activeAgreements)
 	dash["total_agreements"] = totalAgreements
 	dash["active_agreements"] = activeAgreements
 

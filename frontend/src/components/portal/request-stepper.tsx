@@ -18,9 +18,10 @@ interface Stage {
   doneOn: string[];
 }
 
+// The dean and the department committee sign the paper form before submission, so the
+// chain starts at scientific affairs. "pending_dean" is kept for requests submitted before.
 const COMMON: Stage[] = [
-  { key: "submission", doneOn: ["pending_dean"] },
-  { key: "dean", doneOn: ["pending"] },
+  { key: "submission", doneOn: ["pending", "pending_dean"] },
   { key: "sa", doneOn: ["pending_vp"] },
   { key: "vp", doneOn: ["approved", "rejected", "verified", "not_eligible"] },
 ];
@@ -57,7 +58,7 @@ const TITLE_CHANGE_STAGE: Partial<Record<RequestStatus, number>> = {
 
 /** Index of the last stage, where a rejection is shown. */
 function decisionIndex(kind: RequestKind): number {
-  return kind === "title_change" ? 2 : 4;
+  return kind === "title_change" ? 2 : 3;
 }
 
 function currentStage(kind: RequestKind, status: RequestStatus): number {
@@ -70,15 +71,15 @@ const CURRENT_STAGE: Record<RequestStatus, number> = {
   draft: 0,
   returned: 0,
   pending_dean: 1,
-  pending: 2,
-  pending_vp: 3,
-  approved: 4,
-  rejected: 4,
-  verified: 5,
-  not_eligible: 4,
-  awaiting_signatures: 5,
-  completed: 6,
-  issued: 5,
+  pending: 1,
+  pending_vp: 2,
+  approved: 3,
+  rejected: 3,
+  verified: 4,
+  not_eligible: 3,
+  awaiting_signatures: 4,
+  completed: 5,
+  issued: 4,
 };
 
 const TERMINAL_DANGER: RequestStatus[] = ["rejected", "not_eligible"];
@@ -91,7 +92,7 @@ function nodeState(index: number, status: RequestStatus, kind: RequestKind): Nod
     return index < current ? "done" : "future";
   }
   if (TERMINAL_DONE.includes(status) && index <= current) return "done";
-  if (status === "verified" && index <= 4) return "done";
+  if (status === "verified" && index <= 3) return "done";
   if (index < current) return "done";
   if (index > current) return "future";
   return status === "returned" ? "warning" : "current";

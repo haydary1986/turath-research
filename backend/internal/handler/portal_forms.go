@@ -60,16 +60,10 @@ func (h *PortalHandler) UploadFormTemplate(w http.ResponseWriter, r *http.Reques
 		model.RespondError(w, http.StatusNotFound, "Unknown form")
 		return
 	}
-	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, false)
+	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, acceptPDF)
 	if !ok {
 		return
 	}
-	if stored.mimeType != "application/pdf" {
-		h.removeStored(stored.storedName)
-		model.RespondError(w, http.StatusUnsupportedMediaType, "unsupported_file_type")
-		return
-	}
-
 	ctx, cancel := portalContext(r)
 	defer cancel()
 	tx, err := h.db.Begin(ctx)

@@ -189,7 +189,8 @@
       "groupResearch": "Research",
       "groupOutputs": "Letters & reports",
       "groupAdmin": "Administration",
-      "risSync": "RIS sync"
+      "risSync": "RIS sync",
+      "agreements": "Local agreements"
     },
     "kinds": {
       "research_plan": "Research plan registration",
@@ -328,7 +329,14 @@
       "new_title_en": "New title (English)",
       "old_title": "Previous title",
       "reason": "Reason for the change",
-      "title_change_source": "Research to rename"
+      "title_change_source": "Research to rename",
+      "partner_name_ar": "Partner",
+      "partner_name_en": "Partner (English)",
+      "partner_kind": "Partner kind",
+      "type": "Agreement type",
+      "signed_at": "Signed",
+      "expires_at": "Ends",
+      "scope_ar": "Areas of cooperation"
     },
     "options": {
       "individual": "Individual",
@@ -350,7 +358,7 @@
       "invalid_date": "Invalid date",
       "duplicate_doi": "A request for this paper (DOI) already exists",
       "file_too_large": "File exceeds the size limit",
-      "unsupported_file_type": "Unsupported file type (PDF, PNG or JPG only)",
+      "unsupported_file_type": "Unsupported file type",
       "too_many_files": "Attachment limit reached",
       "related_request_invalid": "The linked request is invalid or not yet complete",
       "no_active_template": "No active letter template, activate one first",
@@ -395,7 +403,10 @@
       "mail_send_failed": "The message could not be sent; check the mail server settings.",
       "ris_not_configured": "The RIS connection is not configured",
       "ris_sync_busy": "A sync is already running; wait for it to finish",
-      "review_not_found": "This difference was already resolved"
+      "review_not_found": "This difference was already resolved",
+      "pdf_required": "Only PDF files are accepted. Convert the file to PDF and upload it.",
+      "agreements_forbidden": "You do not have access to the agreements register",
+      "before_signed": "must be after the signing date"
     },
     "ui": {
       "newRequest": "Submit a new request",
@@ -416,7 +427,7 @@
       "edit": "Edit details",
       "view": "View",
       "details": "Request details",
-      "history": "History",
+      "history": "Request status",
       "attachments": "Attachments",
       "requiredFiles": "Required attachments",
       "optionalFiles": "Optional attachments",
@@ -928,8 +939,7 @@
       "memberName": "Full name",
       "memberTitle": "Academic title",
       "memberSignature": "Signature",
-      "deanBox": "College dean / scientific deputy",
-      "saBox": "Scientific Affairs — University Presidency"
+      "deanBox": "College dean's approval"
     },
     "profile": {
       "title": "My research profile",
@@ -1038,8 +1048,9 @@
       "deleteConfirm": "Delete this form? Staff will no longer be able to download it.",
       "downloadBlank": "Download official form (PDF)",
       "downloadFilled": "Download filled form (PDF)",
-      "planStepsIntro": "Steps: fill in the details and save the draft, then download and print the form, have the department scientific committee sign it, upload it under attachments and submit.",
-      "planSignHint": "Submission requires the form signed by the department scientific committee. To save it as PDF, choose \"Save as PDF\" in the print dialog."
+      "planStepsIntro": "How to apply: fill in the details and save the draft, then download the blank official form or the filled form and print it, have it approved and signed by the department scientific committee and the college deanship, upload it as a PDF and submit the request to scientific affairs.",
+      "signHint": "Download the blank official form, fill it in, have it approved and signed by the department scientific committee and the college deanship, then upload it here as a PDF and submit the request.",
+      "formUploaded": "The form signed by the scientific committee and the deanship is uploaded. You can now submit the request."
     },
     "site": {
       "title": "Public site",
@@ -1311,6 +1322,81 @@
       "takenHint": "The RIS value belongs to another researcher in the portal.",
       "confirmApply": "Changes will be written to both the portal and RIS. Continue?",
       "unmapped": "RIS departments with no portal match (their researchers' department is not synced): {names}"
+    },
+    "agreements": {
+      "title": "Local agreements",
+      "intro": "The register of the university's and colleges' agreements with Iraqi universities, ministries and institutions, twinning agreements included, with a warning for those ending soon.",
+      "add": "Add agreement",
+      "addTitle": "Add an agreement",
+      "editTitle": "Edit agreement",
+      "partner": "Partner",
+      "partnerPlaceholder": "e.g. University of Baghdad",
+      "partnerEn": "Partner (English)",
+      "agreementTitle": "Agreement title",
+      "agreementTitleEn": "Title (English)",
+      "type": "Type",
+      "partnerKind": "Partner kind",
+      "status": "Status",
+      "college": "College",
+      "wholeUniversity": "Whole university",
+      "signedAt": "Signed",
+      "expiresAt": "Ends",
+      "scope": "Areas of cooperation",
+      "file": "Signed copy (PDF)",
+      "replaceFile": "Replace signed copy (PDF)",
+      "fileHint": "PDF only. The copy stays inside the portal and is not published.",
+      "pdfOnly": "Only PDF files are accepted.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "partnerAndTitle": "Partner and agreement",
+      "openEnded": "Open-ended",
+      "endingSoon": "Ends within 90 days",
+      "downloadCopy": "Download the signed copy",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Permanently delete the agreement «{title}» and its uploaded copy?",
+      "search": "Search",
+      "searchPlaceholder": "Search by partner or agreement title",
+      "allTypes": "All types",
+      "allStatuses": "All statuses",
+      "allColleges": "All colleges",
+      "loading": "Loading…",
+      "empty": "No agreements recorded.",
+      "fs003Note": "Agreements signed within a report's period are added automatically to the «Local agreements» sheet of the FS 003 form.",
+      "types": {
+        "mou": "Memorandum of understanding",
+        "twinning": "Twinning agreement",
+        "research": "Research cooperation",
+        "training": "Training and development",
+        "services": "Services and consultancy",
+        "other": "Other"
+      },
+      "statuses": {
+        "active": "Active",
+        "negotiation": "Under negotiation",
+        "expired": "Expired"
+      },
+      "statusFilters": {
+        "active": "Active",
+        "expiring": "Ending within 90 days",
+        "negotiation": "Under negotiation",
+        "expired": "Expired"
+      },
+      "partnerKinds": {
+        "university": "University or college",
+        "government": "Government body",
+        "private": "Private sector",
+        "ngo": "Civil society organization",
+        "other": "Other"
+      },
+      "stats": {
+        "total": "All agreements",
+        "active": "Active",
+        "twinning": "Twinning",
+        "expiring": "Ending within 90 days",
+        "negotiation": "Under negotiation"
+      }
     }
   },
   "notifications": {

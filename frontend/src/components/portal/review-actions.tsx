@@ -28,7 +28,7 @@ function finalDecisions(kind: string): RequestStatus[] {
 
 /**
  * Stage actions of the approval chain:
- * dean → initial approval / return · scientific affairs → recommendation to the VP ·
+ * scientific affairs → recommendation to the VP or return ·
  * VP → confirm or send back · then the clerical steps (committee signatures, letter issue).
  */
 export function ReviewActions({ detail, onChanged }: ReviewActionsProps) {
@@ -43,15 +43,12 @@ export function ReviewActions({ detail, onChanged }: ReviewActionsProps) {
 
   const { request, allowed_transitions: transitions } = detail;
   const canIssue = detail.can_issue_letter;
-  const isDeanStage = request.status === "pending_dean" && transitions.length > 0;
   const isSAStage = transitions.includes("pending_vp" as RequestStatus);
   const isVPStage = request.status === "pending_vp" && transitions.length > 0;
 
   if (transitions.length === 0 && !canIssue) return null;
 
-  const title = isDeanStage
-    ? t("ui.deanActions")
-    : isVPStage
+  const title = isVPStage
       ? t("ui.vpActions")
       : t("ui.reviewActions");
 
@@ -89,7 +86,6 @@ export function ReviewActions({ detail, onChanged }: ReviewActionsProps) {
   }
 
   function actionLabel(to: RequestStatus): string {
-    if (request.status === "pending_dean" && to === "pending") return t("transitions.dean_approve");
     if (isVPStage && to === "pending") return t("transitions.back_to_sa");
     if (isVPStage) return t("transitions.vp_confirm", { decision: t(`statuses.${to}`) });
     return t(`transitions.${to}`);

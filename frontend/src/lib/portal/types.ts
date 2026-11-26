@@ -142,17 +142,28 @@ export function isStaffRole(role?: string | null): boolean {
 
 /** Roles of files the applicant must/can attach, per request kind. */
 export const APPLICANT_ATTACHMENT_ROLES: Record<RequestKind, string[]> = {
-  research_plan: ["research_form", "other"],
-  journal_verification: ["journal_form", "committee_approval", "published_paper", "other"],
-  appreciation_letter: ["journal_form", "committee_approval", "published_paper", "other"],
-  title_change: ["other"],
+  research_plan: ["research_form"],
+  journal_verification: ["journal_form", "committee_approval", "published_paper"],
+  appreciation_letter: ["journal_form", "committee_approval", "published_paper"],
+  title_change: ["committee_approval"],
 };
 
 export const STAFF_ATTACHMENT_ROLES: Record<RequestKind, string[]> = {
-  research_plan: ["signed_form", "other"],
-  journal_verification: ["signed_form", "other"],
-  appreciation_letter: ["other"],
-  title_change: ["other"],
+  research_plan: ["signed_form"],
+  journal_verification: ["signed_form"],
+  appreciation_letter: [],
+  title_change: [],
+};
+
+/**
+ * The official form the applicant downloads blank, has signed by the department scientific
+ * committee and the college deanship on paper, then uploads (null: the kind has none).
+ */
+export const APPLICANT_FORM_ROLE: Record<RequestKind, string | null> = {
+  research_plan: "research_form",
+  journal_verification: "journal_form",
+  appreciation_letter: "journal_form",
+  title_change: null,
 };
 
 /** Parses the API's "validation:field:code,field:code" error into field/code pairs, or null for other errors. */

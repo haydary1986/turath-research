@@ -27,7 +27,7 @@ func (h *PortalHandler) UploadDirectorPhoto(w http.ResponseWriter, r *http.Reque
 	if user == nil {
 		return
 	}
-	stored, ok := h.storeUpload(w, r, directorPhotoMaxBytes, true)
+	stored, ok := h.storeUpload(w, r, directorPhotoMaxBytes, acceptImage)
 	if !ok {
 		return
 	}

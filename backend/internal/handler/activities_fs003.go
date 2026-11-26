@@ -157,6 +157,12 @@ func (h *PortalHandler) fs003Items(ctx context.Context, period reportPeriod, col
 		return nil, err
 	}
 
+	agreements, err := h.fs003Agreements(ctx, period, college)
+	if err != nil {
+		return nil, err
+	}
+	items = append(items, agreements...)
+
 	rows, err = h.db.Query(ctx, fs003ResearchQuery, period.start, period.end, college)
 	if err != nil {
 		return nil, err
@@ -171,6 +177,37 @@ func (h *PortalHandler) fs003Items(ctx context.Context, period reportPeriod, col
 		if research, ok := researchItem(indexDB, journal, author, it); ok {
 			items = append(items, research)
 		}
+	}
+	return items, rows.Err()
+}
+
+// fs003AgreementsQuery lists the register's agreements signed in the period for the
+// «الاتفاقيات المحلية» sheet (title, counter-party, date, type as the note).
+const fs003AgreementsQuery = `
+	SELECT a.title_ar, a.partner_name_ar, to_char(a.signed_at, 'YYYY-MM-DD'), a.type, a.college_id::text
+	FROM local_agreements a
+	WHERE a.signed_at BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR a.college_id = $3::uuid)`
+
+var agreementTypeAr = map[string]string{
+	"mou": "مذكرة تفاهم", "twinning": "اتفاقية توأمة", "research": "تعاون بحثي",
+	"training": "تدريب وتطوير", "services": "خدمات واستشارات", "other": "اتفاقية",
+}
+
+func (h *PortalHandler) fs003Agreements(ctx context.Context, period reportPeriod, college *string) ([]fs003Item, error) {
+	rows, err := h.db.Query(ctx, fs003AgreementsQuery, period.start, period.end, college)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []fs003Item
+	for rows.Next() {
+		var kind string
+		it := fs003Item{category: activity.CategoryLocalAgreements, row: fs003.Row{Count: 1}}
+		if err := rows.Scan(&it.row.Title, &it.row.Detail, &it.isoDate, &kind, &it.collegeID); err != nil {
+			return nil, err
+		}
+		it.row.Notes = agreementTypeAr[kind]
+		items = append(items, it)
 	}
 	return items, rows.Err()
 }

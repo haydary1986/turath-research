@@ -70,7 +70,9 @@ var managerRoutes = []route{
 
 var staffRoutes = []route{
 	{"GET", "/ai/collaboration/x"}, {"GET", "/ai/trends"}, {"GET", "/ai/strategy/x"}, {"GET", "/ai/gaps"},
-	{"GET", "/promotions"}, {"GET", "/sabbaticals"}, {"GET", "/agreements"},
+	// GET /agreements is the local agreements register, with per-caller access (deans and
+	// responsibility holders read it), tested end to end rather than as a staff-only route.
+	{"GET", "/promotions"}, {"GET", "/sabbaticals"},
 	{"GET", "/accreditation/dashboard"}, {"GET", "/accreditation/evidence"},
 	{"GET", "/accreditation/recommendations"}, {"GET", "/accreditation/kpis"},
 	{"GET", "/workflows/history"},

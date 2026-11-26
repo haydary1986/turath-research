@@ -31,9 +31,29 @@ type storedFile struct {
 	size         int64
 }
 
+// uploadAccept is which sniffed file types an upload endpoint takes.
+type uploadAccept int
+
+const (
+	acceptAny   uploadAccept = iota // PDF, PNG or JPEG
+	acceptPDF                       // request attachments and official forms
+	acceptImage                     // letterhead, signature and photos
+)
+
+func (a uploadAccept) allows(mime string) bool {
+	switch a {
+	case acceptPDF:
+		return mime == "application/pdf"
+	case acceptImage:
+		return portal.IsImage(mime)
+	default:
+		return true
+	}
+}
+
 // storeUpload reads the multipart "file" field, sniffs its real type and writes it under a generated name.
 // On failure it writes the HTTP error itself and returns ok=false.
-func (h *PortalHandler) storeUpload(w http.ResponseWriter, r *http.Request, maxBytes int64, imageOnly bool) (storedFile, bool) {
+func (h *PortalHandler) storeUpload(w http.ResponseWriter, r *http.Request, maxBytes int64, accept uploadAccept) (storedFile, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+multipartMemory)
 	if err := r.ParseMultipartForm(multipartMemory); err != nil {
 		model.RespondError(w, http.StatusRequestEntityTooLarge, "file_too_large")
@@ -55,8 +75,12 @@ func (h *PortalHandler) storeUpload(w http.ResponseWriter, r *http.Request, maxB
 		return storedFile{}, false
 	}
 	mimeType, ext, ok := portal.DetectFileType(head[:n])
-	if !ok || (imageOnly && !portal.IsImage(mimeType)) {
-		model.RespondError(w, http.StatusUnsupportedMediaType, "unsupported_file_type")
+	if !ok || !accept.allows(mimeType) {
+		code := "unsupported_file_type"
+		if accept == acceptPDF {
+			code = "pdf_required"
+		}
+		model.RespondError(w, http.StatusUnsupportedMediaType, code)
 		return storedFile{}, false
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
@@ -163,7 +187,8 @@ func (h *PortalHandler) UploadAttachment(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, false)
+	// Request attachments are signed forms and papers: PDF only.
+	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, acceptPDF)
 	if !ok {
 		return
 	}
@@ -213,6 +238,10 @@ func (h *PortalHandler) DownloadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		serverError(w, "Failed to load file", err)
+		return
+	}
+	// Signed agreement copies are archive documents for the register's readers only.
+	if role == RoleAgreement && !h.mayReadAgreementFiles(ctx, w, r) {
 		return
 	}
 

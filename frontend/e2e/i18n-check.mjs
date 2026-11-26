@@ -56,6 +56,7 @@ const PORTAL_PATHS = [
   "/portal/new/journal_verification",
   "/portal/new/appreciation_letter",
   "/portal/new/title_change",
+  "/portal/agreements",
   "/portal/ris-sync",
   "/portal/activities",
   "/portal/audit",

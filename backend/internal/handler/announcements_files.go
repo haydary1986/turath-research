@@ -36,7 +36,7 @@ func (h *PortalHandler) UploadAnnouncementAttachment(w http.ResponseWriter, r *h
 		return
 	}
 
-	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, false)
+	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, acceptAny)
 	if !ok {
 		return
 	}

@@ -1321,7 +1321,7 @@
       "useRIS": "Take RIS",
       "takenHint": "The RIS value belongs to another researcher in the portal.",
       "confirmApply": "Changes will be written to both the portal and RIS. Continue?",
-      "unmapped": "RIS departments with no portal match (their researchers' department is not synced): {names}"
+      "unmapped": "RIS departments with no portal match (their researchers' department is not synced):"
     },
     "agreements": {
       "title": "Local agreements",

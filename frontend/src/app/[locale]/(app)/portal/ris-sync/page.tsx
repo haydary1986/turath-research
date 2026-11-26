@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Alert } from "@/components/ui/alert";
+import { Bidi } from "@/components/i18n/bidi";
 import { RequireAuth } from "@/components/portal/require-auth";
 import { usePortalErrors } from "@/components/portal/use-portal-errors";
 import { ChangesTable } from "@/components/portal/ris-sync/changes-table";
@@ -87,7 +88,13 @@ function RISSyncPage() {
       {status && <RunsPanel status={status} busy={busy} selectedRun={selected?.id ?? null} onStart={start} onSelect={setSelected} />}
       {status?.runs[0]?.stats.unmapped_departments?.length ? (
         <Alert variant="warning">
-          {t("unmapped", { names: status.runs[0].stats.unmapped_departments.join("، ") })}
+          <p>{t("unmapped")}</p>
+          {/* Department names are RIS data, shown as written whatever the page language. */}
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {status.runs[0].stats.unmapped_departments.map((name) => (
+              <li key={name} className="rounded border bg-background px-2 py-0.5"><Bidi text={name} /></li>
+            ))}
+          </ul>
         </Alert>
       ) : null}
       {selectedRun?.finished_at && <ChangesTable run={selectedRun} departments={departments} />}

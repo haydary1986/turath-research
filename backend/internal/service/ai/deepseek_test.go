@@ -3,7 +3,10 @@ package ai
 import "testing"
 
 func TestDecodeLenientAcceptsWrappedLists(t *testing.T) {
-	var topics []TrendingTopic
+	type item struct {
+		TopicAr string `json:"topic_ar"`
+	}
+	var topics []item
 	if err := decodeLenient(`[{"topic_ar":"أ","direction":"rising","score":0.8}]`, &topics); err != nil || len(topics) != 1 {
 		t.Fatalf("plain list: %v %v", topics, err)
 	}

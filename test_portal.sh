@@ -561,9 +561,20 @@ call GET /sync/jobs "$DEAN"; expect "dean cannot read sync jobs" 403
 call POST /sync/doi "$SA" "{\"doi\":\"not-a-doi\"}"; expect "malformed DOI refused" 400
 call POST /sync/doi "$SA" "{\"doi\":\"https://doi.org/10.9999/none.$RUN\"}"; expect "scientific affairs enrich a DOI" 202
 call POST "/sync/researcher/$PROF2_RES" "$SA"; expect "cooldown still binds staff" 429
-call GET /ai/trends "$RES"; expect "researcher cannot spend AI budget" 403
-call GET /ai/trends "$SA"; expect "staff read the trend analysis state" 200
-echo "$BODY" | grep -q '"status":"\(not_configured\|generating\|ready\|failed\)"' && ok "trend analysis answers with a status, never a timeout" || bad "trends status" "$BODY"
+call GET /insights/trends "$RES"; expect "trends are for staff" 403
+call GET /insights/trends "$SA"; expect "staff open the trends" 200
+# The first call builds the snapshot from OpenAlex in the background; wait for it.
+for _ in $(seq 1 45); do
+  call GET /insights/trends "$SA"
+  [ "$(echo "$BODY" | jq_ "d['data']['status']")" != "generating" ] && break
+  sleep 4
+done
+[ "$(echo "$BODY" | jq_ "d['data']['status']=='ready' and len(d['data']['snapshot']['topics']) > 50 and len(d['data']['snapshot']['fields']) > 5")" = "True" ] && ok "trends list every topic and field from OpenAlex" || bad "trends snapshot" "${BODY:0:300}"
+[ "$(echo "$BODY" | jq_ "all('works' not in t for t in d['data']['snapshot']['topics'])")" = "True" ] && ok "the list carries no work lists" || bad "list size" "works present"
+TOPIC=$(echo "$BODY" | jq_ "d['data']['snapshot']['topics'][0]['id']")
+call GET "/insights/trends/$TOPIC" "$SA"; expect "a topic opens" 200
+[ "$(echo "$BODY" | jq_ "len(d['data']['topic']['works']) > 0 and all(w['url'].startswith('https://') for w in d['data']['topic']['works'])")" = "True" ] && ok "a topic lists its papers with links" || bad "topic works" "${BODY:0:300}"
+call GET "/insights/trends/not-a-topic" "$SA"; expect "an unknown topic id is a 404" 404
 call GET "/ai/strategy/$PROF2_RES" "$DEAN"; expect "dean cannot spend AI budget" 403
 call GET /promotions "$RES"; expect "researcher cannot list promotions" 403
 call GET "/promotions/eligibility/$PROF2_RES" "$RES"; expect "researcher cannot read another's eligibility" 403

@@ -69,7 +69,8 @@ var managerRoutes = []route{
 }
 
 var staffRoutes = []route{
-	{"GET", "/ai/collaboration/x"}, {"GET", "/ai/trends"}, {"GET", "/ai/strategy/x"}, {"GET", "/ai/gaps"},
+	{"GET", "/ai/collaboration/x"}, {"GET", "/insights/trends"}, {"GET", "/insights/trends/T1"}, {"POST", "/insights/trends/refresh"},
+	{"GET", "/ai/strategy/x"}, {"GET", "/ai/gaps"},
 	// GET /agreements is the local agreements register, with per-caller access (deans and
 	// responsibility holders read it), tested end to end rather than as a staff-only route.
 	{"GET", "/promotions"}, {"GET", "/sabbaticals"},

@@ -75,6 +75,8 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 	})
 	portalH := handler.NewPortalHandler(db, cfg.Server.UploadDir, mail, cfg.Server.FrontendURL, journals)
 	adminMailH := handler.NewAdminMailHandler(mail, cfg.Server.FrontendURL)
+	trendsH := handler.NewInsightsTrendsHandler(db,
+		apiclient.NewOpenAlexClient(cfg.CrossRef.Mailto, cfg.OpenAlex.APIKey), cfg.OpenAlex.InstitutionROR)
 	// Daily reminders for research that is overdue or not updated (only with a database).
 	if db != nil {
 		go portalH.RunProgressReminders(context.Background())
@@ -227,8 +229,10 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 
 				// Each cache miss spends AI budget; the screens are staff-only too.
 				r.Get("/ai/collaboration/{id}", aiH.CollaborationRecommendations)
-				r.Get("/ai/trends", aiH.TrendingTopics)
-				r.Post("/ai/trends/refresh", aiH.RefreshTrendingTopics)
+				// Research trends from OpenAlex (topics and their works), no AI involved.
+				r.Get("/insights/trends", trendsH.List)
+				r.Get("/insights/trends/{id}", trendsH.Topic)
+				r.Post("/insights/trends/refresh", trendsH.Refresh)
 				r.Get("/ai/strategy/{id}", aiH.PublicationStrategy)
 				r.Get("/ai/gaps", aiH.GapAnalysis)
 

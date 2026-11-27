@@ -33,15 +33,6 @@ type CollaborationRec struct {
 	PotentialTopics []string `json:"potential_topics"`
 }
 
-type TrendingTopic struct {
-	TopicAr    string  `json:"topic_ar"`
-	TopicEn    string  `json:"topic_en"`
-	Direction  string  `json:"direction"` // rising, declining, stable
-	Score      float64 `json:"score"`
-	Researchers int    `json:"researchers"`
-	Publications int   `json:"publications"`
-}
-
 type StrategyAdvice struct {
 	RecommendedJournals []struct {
 		Name   string `json:"name"`
@@ -119,56 +110,6 @@ researcher_id, researcher_name, match_score (0-1), reason_ar, reason_en, potenti
 	}
 
 	s.saveAnalysis(ctx, "collaboration_rec", "researcher", researcherID, requestedBy, results, tokens)
-	return results, nil
-}
-
-// ── Trending Topics ──────────────────────────────
-
-func (s *AnalysisService) TrendingTopics(ctx context.Context, requestedBy string) ([]TrendingTopic, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT COALESCE(p.title_en, p.title_ar, '') AS title,
-		       p.citation_count,
-		       EXTRACT(YEAR FROM p.publication_date)::int AS year
-		FROM publications p
-		WHERE p.publication_date >= CURRENT_DATE - INTERVAL '2 years'
-		ORDER BY p.citation_count DESC
-		LIMIT 120
-	`)
-	if err != nil {
-		return nil, fmt.Errorf("load recent publications: %w", err)
-	}
-	var pubSummaries []string
-	for rows.Next() {
-		var title string
-		var citations, year int
-		if err := rows.Scan(&title, &citations, &year); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("read recent publications: %w", err)
-		}
-		if strings.TrimSpace(title) != "" {
-			pubSummaries = append(pubSummaries, fmt.Sprintf("[%d] %s (cit:%d)", year, title, citations))
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read recent publications: %w", err)
-	}
-	if len(pubSummaries) == 0 {
-		return nil, ErrNoData
-	}
-
-	systemPrompt := `أنت محلل اتجاهات بحثية. حلل الأبحاث التالية وحدد المواضيع الرائجة والمتراجعة.
-أجب بصيغة JSON array فقط. كل عنصر: topic_ar, topic_en, direction (rising/declining/stable), score (0-1), researchers (عدد تقديري), publications (عدد)`
-
-	userPrompt := fmt.Sprintf("أبحاث المؤسسة في آخر سنتين:\n%s\n\nحدد أهم 8 مواضيع رائجة ومتراجعة.", strings.Join(pubSummaries, "\n"))
-
-	var results []TrendingTopic
-	tokens, err := s.client.ChatJSON(ctx, "deepseek-chat", systemPrompt, userPrompt, &results)
-	if err != nil {
-		return nil, err
-	}
-
-	s.saveAnalysis(ctx, "trend_analysis", "institution", InstitutionTarget, requestedBy, results, tokens)
 	return results, nil
 }
 
@@ -312,9 +253,6 @@ func (s *AnalysisService) Configured() bool { return s.client.IsConfigured() }
 
 // InstitutionTarget is the target id of institution-wide analyses (target_id is a UUID column).
 const InstitutionTarget = "00000000-0000-0000-0000-000000000000"
-
-// ErrNoData means there is nothing to analyse yet.
-var ErrNoData = fmt.Errorf("no publications to analyse")
 
 // CachedAnalysisAt is GetCachedAnalysis that also reports when the analysis was made.
 func (s *AnalysisService) CachedAnalysisAt(ctx context.Context, analysisType, targetType, targetID string) (json.RawMessage, time.Time, bool) {

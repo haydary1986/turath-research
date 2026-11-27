@@ -147,6 +147,9 @@ async function dynamicPaths(token) {
       publicPaths.push(`/verify/${detail.letter_id}`);
     }
   }
+  const trends = await apiGet("/api/v1/insights/trends", token);
+  const topic = trends?.snapshot?.topics?.[0];
+  if (topic) portalPaths.push(`/insights/trends/${topic.id}`);
   const plans = (await apiGet("/api/v1/research-progress", token)) ?? [];
   if (plans[0]) portalPaths.push(`/portal/research-progress/${plans[0].id}`);
   const researchers = (await apiGet("/api/v1/researchers?limit=1", token)) ?? [];

@@ -260,3 +260,76 @@ func ReconstructAbstract(invertedIndex map[string][]int) string {
 	}
 	return result
 }
+
+// ── Institution works with topics (research trends) ──
+
+// OpenAlexTopicRef is a work's primary topic in OpenAlex's taxonomy.
+type OpenAlexTopicRef struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	Subfield    struct {
+		DisplayName string `json:"display_name"`
+	} `json:"subfield"`
+	Field struct {
+		ID          string `json:"id"`
+		DisplayName string `json:"display_name"`
+	} `json:"field"`
+}
+
+// OpenAlexTopicWork is the part of a work the trends page needs.
+type OpenAlexTopicWork struct {
+	ID              string            `json:"id"`
+	DOI             string            `json:"doi"`
+	DisplayName     string            `json:"display_name"`
+	PublicationYear int               `json:"publication_year"`
+	CitedByCount    int               `json:"cited_by_count"`
+	PrimaryTopic    *OpenAlexTopicRef `json:"primary_topic"`
+	PrimaryLocation *struct {
+		LandingPageURL string `json:"landing_page_url"`
+		Source         *struct {
+			DisplayName string `json:"display_name"`
+		} `json:"source"`
+	} `json:"primary_location"`
+	Authorships []struct {
+		Author struct {
+			DisplayName string `json:"display_name"`
+		} `json:"author"`
+		Institutions []struct {
+			ROR string `json:"ror"`
+		} `json:"institutions"`
+	} `json:"authorships"`
+}
+
+type openAlexTopicWorkPage struct {
+	Meta struct {
+		Count int `json:"count"`
+	} `json:"meta"`
+	Results []OpenAlexTopicWork `json:"results"`
+}
+
+// ListInstitutionWorksSince returns every work OpenAlex attributes to the institution (by ROR)
+// published from fromYear on, in pages of 200 up to maxPages. Page numbers are used because
+// cursor paging past the first page needs an API key.
+func (c *OpenAlexClient) ListInstitutionWorksSince(ctx context.Context, ror string, fromYear, maxPages int) ([]OpenAlexTopicWork, error) {
+	const perPage = 200
+	var all []OpenAlexTopicWork
+	for page := 1; page <= maxPages; page++ {
+		params := c.withIdentity(url.Values{
+			"filter":   {fmt.Sprintf("institutions.ror:%s,publication_year:>%d", ror, fromYear-1)},
+			"select":   {"id,doi,display_name,publication_year,cited_by_count,primary_topic,primary_location,authorships"},
+			"per_page": {fmt.Sprintf("%d", perPage)},
+			"page":     {fmt.Sprintf("%d", page)},
+			"sort":     {"publication_date:desc"},
+		})
+		var result openAlexTopicWorkPage
+		u := fmt.Sprintf("%s/works?%s", c.baseURL, params.Encode())
+		if err := c.client.GetJSON(ctx, u, c.headers(), &result); err != nil {
+			return nil, fmt.Errorf("openalex institution works: %w", err)
+		}
+		all = append(all, result.Results...)
+		if len(result.Results) < perPage || page*perPage >= result.Meta.Count {
+			break
+		}
+	}
+	return all, nil
+}

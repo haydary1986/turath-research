@@ -1606,7 +1606,7 @@
     "analyzing": "جارٍ جلب البحوث وتحليلها…",
     "analyzingHint": "تُجلب بحوث الجامعة من OpenAlex، وقد يستغرق ذلك دقيقة.",
     "periods": "آخر سنتين {recent} مقابل {previous} · {works} بحثًا · {topics} موضوعًا",
-    "source": "المصدر: OpenAlex",
+    "source": "المصدر: OpenAlex · تُحدّث أسبوعيًا",
     "generatedAt": "آخر تحديث:",
     "fields": "المجالات",
     "allFields": "كل المجالات",

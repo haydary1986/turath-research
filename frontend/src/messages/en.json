@@ -1606,7 +1606,7 @@
     "analyzing": "Fetching and analysing the papers…",
     "analyzingHint": "The university's papers are being fetched from OpenAlex; this can take a minute.",
     "periods": "Last two years {recent} vs {previous} · {works} papers · {topics} topics",
-    "source": "Source: OpenAlex",
+    "source": "Source: OpenAlex · refreshed weekly",
     "generatedAt": "Updated:",
     "fields": "Fields",
     "allFields": "All fields",

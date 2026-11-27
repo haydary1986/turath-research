@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	// trendsMaxAge: an older snapshot is refreshed in the background when the page is opened.
-	trendsMaxAge = 24 * time.Hour
+	// trendsMaxAge: a snapshot older than a week is refreshed in the background when the page
+	// is opened. Weekly keeps the load on OpenAlex light; pages always read the stored copy.
+	trendsMaxAge = 7 * 24 * time.Hour
 	// trendsBuildTimeout bounds one OpenAlex download (a few pages of 200 works).
 	trendsBuildTimeout = 3 * time.Minute
 	trendsMaxPages     = 25

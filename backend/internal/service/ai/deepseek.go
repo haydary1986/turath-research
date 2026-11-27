@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -123,10 +124,32 @@ func (c *DeepSeekClient) ChatJSON(ctx context.Context, model, systemPrompt, user
 	// Strip markdown code fences if present
 	content = stripCodeFences(content)
 
-	if err := json.Unmarshal([]byte(content), target); err != nil {
-		return tokens, fmt.Errorf("parse AI response as JSON: %w\nRaw: %s", err, content[:min(500, len(content))])
+	if err := decodeLenient(content, target); err != nil {
+		return tokens, fmt.Errorf("parse AI response as JSON: %w", err)
 	}
 	return tokens, nil
+}
+
+// decodeLenient decodes the model's JSON; when a list was asked for but the model wrapped
+// it in an object (e.g. {"topics": [...]}), the first list inside is used.
+func decodeLenient(content string, target any) error {
+	content = strings.TrimSpace(content)
+	err := json.Unmarshal([]byte(content), target)
+	if err == nil || !strings.HasPrefix(content, "{") {
+		return err
+	}
+	var wrapper map[string]json.RawMessage
+	if json.Unmarshal([]byte(content), &wrapper) != nil {
+		return err
+	}
+	for _, v := range wrapper {
+		if trimmed := strings.TrimSpace(string(v)); strings.HasPrefix(trimmed, "[") {
+			if json.Unmarshal(v, target) == nil {
+				return nil
+			}
+		}
+	}
+	return err
 }
 
 func stripCodeFences(s string) string {

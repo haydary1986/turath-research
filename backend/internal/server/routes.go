@@ -228,6 +228,7 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 				// Each cache miss spends AI budget; the screens are staff-only too.
 				r.Get("/ai/collaboration/{id}", aiH.CollaborationRecommendations)
 				r.Get("/ai/trends", aiH.TrendingTopics)
+				r.Post("/ai/trends/refresh", aiH.RefreshTrendingTopics)
 				r.Get("/ai/strategy/{id}", aiH.PublicationStrategy)
 				r.Get("/ai/gaps", aiH.GapAnalysis)
 

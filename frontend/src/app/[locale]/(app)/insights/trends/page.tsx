@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { TrendingUp, TrendingDown, Minus, Sparkles, Loader2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Bidi, Ltr } from "@/components/i18n/bidi";
+import { formatDateTime } from "@/lib/portal/types";
 
 interface TrendingTopic {
   topic_ar: string;
@@ -19,10 +20,16 @@ interface TrendingTopic {
   publications: number;
 }
 
-interface AIResponse {
-  cached: boolean;
-  data: TrendingTopic[];
+interface TrendsResponse {
+  status: "ready" | "generating" | "failed" | "not_configured";
+  data?: TrendingTopic[];
+  generated_at?: string;
+  refreshing: boolean;
+  error?: string;
 }
+
+/** How often the page asks again while the analysis runs in the background. */
+const POLL_MS = 4000;
 
 const directionIcons = {
   rising: TrendingUp,
@@ -38,26 +45,44 @@ const directionColors = {
 
 export default function TrendingTopicsPage() {
   const t = useTranslations("trends");
-  const [topics, setTopics] = useState<TrendingTopic[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [cached, setCached] = useState(false);
+  const locale = useLocale();
+  const [state, setState] = useState<TrendsResponse | null>(null);
   const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
 
-  async function analyze() {
-    setLoading(true);
-    setError("");
+  useEffect(() => {
+    let active = true;
+    api.get<TrendsResponse>("/api/v1/ai/trends")
+      .then((res) => active && (setState(res.data ?? null), setError("")))
+      .catch(() => active && setError(t("failed")));
+    return () => {
+      active = false;
+    };
+  }, [tick, t]);
+
+  // The analysis runs on the server; ask again until it is ready.
+  const waiting = state?.status === "generating" || !!state?.refreshing;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setTick((n) => n + 1), POLL_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, tick]);
+
+  async function refresh() {
+    setBusy(true);
     try {
-      const res = await api.get<AIResponse>("/api/v1/ai/trends");
-      if (res.data) {
-        setTopics(res.data.data || []);
-        setCached(res.data.cached);
-      }
-    } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : t("failed"));
+      await api.post("/api/v1/ai/trends/refresh", {});
+      setTick((n) => n + 1);
+    } catch {
+      setError(t("failed"));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   }
+
+  const topics = state?.status === "ready" ? state.data ?? [] : [];
+  const loading = state === null && !error;
 
   return (
     <div className="space-y-6">
@@ -68,22 +93,38 @@ export default function TrendingTopicsPage() {
             {t("subtitle")}
           </p>
         </div>
-        <Button onClick={analyze} disabled={loading}>
-          {loading ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Sparkles className="size-4" />
-          )}
-          <span className="ms-2">{loading ? t("analyzing") : t("analyze")}</span>
-        </Button>
+        {state?.status === "ready" && (
+          <Button variant="outline" onClick={refresh} disabled={busy || waiting}>
+            {waiting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+            <span className="ms-2">{waiting ? t("analyzing") : t("refresh")}</span>
+          </Button>
+        )}
       </div>
 
-      {error && (
-        <Alert variant="danger">{error}</Alert>
+      {error && <Alert variant="danger">{error}</Alert>}
+      {state?.status === "not_configured" && <Alert variant="warning">{t("notConfigured")}</Alert>}
+      {state?.status === "failed" && (
+        <Alert variant="danger">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{state.error === "no_data" ? t("noData") : t("failed")}</span>
+            <Button size="sm" variant="outline" onClick={refresh} disabled={busy}>{t("retry")}</Button>
+          </div>
+        </Alert>
       )}
-
-      {cached && (
-        <Alert variant="info">{t("cached")}</Alert>
+      {(loading || state?.status === "generating") && (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Loader2 className="mx-auto size-10 animate-spin text-primary" />
+            <p className="mt-4 font-medium">{t("analyzing")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("analyzingHint")}</p>
+          </CardContent>
+        </Card>
+      )}
+      {state?.status === "ready" && state.generated_at && (
+        <p className="text-xs text-muted-foreground">
+          {t("generatedAt")} <Ltr>{formatDateTime(state.generated_at, locale)}</Ltr>
+          {state.refreshing && <> · {t("refreshing")}</>}
+        </p>
       )}
 
       {topics.length > 0 && (
@@ -121,13 +162,11 @@ export default function TrendingTopicsPage() {
         </div>
       )}
 
-      {!loading && topics.length === 0 && !error && (
+      {state?.status === "ready" && topics.length === 0 && (
         <Card>
           <CardContent className="py-12 text-center">
             <Sparkles className="mx-auto size-10 text-muted-foreground" />
-            <p className="mt-4 text-muted-foreground">
-              {t("empty")}
-            </p>
+            <p className="mt-4 text-muted-foreground">{t("empty")}</p>
           </CardContent>
         </Card>
       )}

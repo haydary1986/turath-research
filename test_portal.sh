@@ -562,6 +562,8 @@ call POST /sync/doi "$SA" "{\"doi\":\"not-a-doi\"}"; expect "malformed DOI refus
 call POST /sync/doi "$SA" "{\"doi\":\"https://doi.org/10.9999/none.$RUN\"}"; expect "scientific affairs enrich a DOI" 202
 call POST "/sync/researcher/$PROF2_RES" "$SA"; expect "cooldown still binds staff" 429
 call GET /ai/trends "$RES"; expect "researcher cannot spend AI budget" 403
+call GET /ai/trends "$SA"; expect "staff read the trend analysis state" 200
+echo "$BODY" | grep -q '"status":"\(not_configured\|generating\|ready\|failed\)"' && ok "trend analysis answers with a status, never a timeout" || bad "trends status" "$BODY"
 call GET "/ai/strategy/$PROF2_RES" "$DEAN"; expect "dean cannot spend AI budget" 403
 call GET /promotions "$RES"; expect "researcher cannot list promotions" 403
 call GET "/promotions/eligibility/$PROF2_RES" "$RES"; expect "researcher cannot read another's eligibility" 403

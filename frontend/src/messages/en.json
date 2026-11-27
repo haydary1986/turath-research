@@ -1602,14 +1602,20 @@
     "analyzing": "Analysing...",
     "analyze": "Analyse trends",
     "failed": "The analysis failed, please try again",
-    "cached": "Previously saved results (valid for 7 days)",
     "directions": {
       "rising": "Rising",
       "declining": "Declining",
       "stable": "Stable"
     },
     "counts": "{researchers, plural, one {# researcher} other {# researchers}} | {publications, plural, one {# publication} other {# publications}}",
-    "empty": "Press “Analyse trends” to start an AI analysis of trending research topics"
+    "empty": "Press “Analyse trends” to start an AI analysis of trending research topics",
+    "refresh": "Analyse again",
+    "retry": "Try again",
+    "notConfigured": "The AI key is not configured yet.",
+    "noData": "There are not enough recent publications to analyse.",
+    "analyzingHint": "The AI is analysing the university's publications of the last two years; this can take a minute.",
+    "generatedAt": "Last analysis:",
+    "refreshing": "Updating the analysis…"
   },
   "searchPage": {
     "placeholder": "Search for a researcher, a publication or a journal...",

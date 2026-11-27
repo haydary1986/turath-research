@@ -125,23 +125,36 @@ researcher_id, researcher_name, match_score (0-1), reason_ar, reason_en, potenti
 // ── Trending Topics ──────────────────────────────
 
 func (s *AnalysisService) TrendingTopics(ctx context.Context, requestedBy string) ([]TrendingTopic, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT COALESCE(p.title_en, p.title_ar, '') AS title,
 		       p.citation_count,
 		       EXTRACT(YEAR FROM p.publication_date)::int AS year
 		FROM publications p
 		WHERE p.publication_date >= CURRENT_DATE - INTERVAL '2 years'
 		ORDER BY p.citation_count DESC
-		LIMIT 50
+		LIMIT 120
 	`)
-	defer rows.Close()
-
+	if err != nil {
+		return nil, fmt.Errorf("load recent publications: %w", err)
+	}
 	var pubSummaries []string
 	for rows.Next() {
 		var title string
 		var citations, year int
-		rows.Scan(&title, &citations, &year)
-		pubSummaries = append(pubSummaries, fmt.Sprintf("[%d] %s (cit:%d)", year, title, citations))
+		if err := rows.Scan(&title, &citations, &year); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("read recent publications: %w", err)
+		}
+		if strings.TrimSpace(title) != "" {
+			pubSummaries = append(pubSummaries, fmt.Sprintf("[%d] %s (cit:%d)", year, title, citations))
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read recent publications: %w", err)
+	}
+	if len(pubSummaries) == 0 {
+		return nil, ErrNoData
 	}
 
 	systemPrompt := `أنت محلل اتجاهات بحثية. حلل الأبحاث التالية وحدد المواضيع الرائجة والمتراجعة.
@@ -155,7 +168,7 @@ func (s *AnalysisService) TrendingTopics(ctx context.Context, requestedBy string
 		return nil, err
 	}
 
-	s.saveAnalysis(ctx, "trend_analysis", "institution", "all", requestedBy, results, tokens)
+	s.saveAnalysis(ctx, "trend_analysis", "institution", InstitutionTarget, requestedBy, results, tokens)
 	return results, nil
 }
 
@@ -267,7 +280,7 @@ func (s *AnalysisService) GapAnalysis(ctx context.Context, requestedBy string) (
 		}
 	}
 
-	s.saveAnalysis(ctx, "gap_analysis", "institution", "all", requestedBy, result, tokens)
+	s.saveAnalysis(ctx, "gap_analysis", "institution", InstitutionTarget, requestedBy, result, tokens)
 	return &result, nil
 }
 
@@ -292,6 +305,34 @@ func nilStr(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// Configured reports whether an AI key is set.
+func (s *AnalysisService) Configured() bool { return s.client.IsConfigured() }
+
+// InstitutionTarget is the target id of institution-wide analyses (target_id is a UUID column).
+const InstitutionTarget = "00000000-0000-0000-0000-000000000000"
+
+// ErrNoData means there is nothing to analyse yet.
+var ErrNoData = fmt.Errorf("no publications to analyse")
+
+// CachedAnalysisAt is GetCachedAnalysis that also reports when the analysis was made.
+func (s *AnalysisService) CachedAnalysisAt(ctx context.Context, analysisType, targetType, targetID string) (json.RawMessage, time.Time, bool) {
+	if s.db == nil {
+		return nil, time.Time{}, false
+	}
+	var result json.RawMessage
+	var at time.Time
+	err := s.db.QueryRow(ctx, `
+		SELECT result, created_at FROM ai_analyses
+		WHERE analysis_type = $1::analysis_type AND target_type = $2::analysis_target AND target_id = $3
+		  AND status = 'completed' AND expires_at > NOW()
+		ORDER BY created_at DESC LIMIT 1
+	`, analysisType, targetType, targetID).Scan(&result, &at)
+	if err != nil {
+		return nil, time.Time{}, false
+	}
+	return result, at, true
 }
 
 // GetCachedAnalysis returns a cached analysis if still valid.

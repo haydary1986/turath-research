@@ -164,6 +164,16 @@ function RequestPage() {
           </Alert>
         )
       )}
+      {request.kind === "research_plan" && request.status === "approved" && (isApplicant || isStaffRole(user?.role)) && (
+        <Alert variant="success">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t("progress.planApprovedHint")}</span>
+            <Button size="sm" nativeButton={false} render={<Link href={`/portal/research-progress/${request.id}`} />}>
+              {t("progress.open")}
+            </Button>
+          </div>
+        </Alert>
+      )}
       {request.status === "returned" && isApplicant && (
         <Alert variant="warning">{t("ui.returnedBanner")}</Alert>
       )}

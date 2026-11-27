@@ -1055,6 +1055,58 @@ call DELETE "/agreements/$AG2" "$RES"; expect "a researcher cannot delete an agr
 call DELETE "/agreements/$AG1" "$SA"; expect "SA deletes an agreement" 200
 [ "$(sqlv "SELECT COUNT(*) FROM portal_files WHERE id='$AGF'")" = "0" ] && ok "its copy is removed with it" || bad "orphan copy" "left"
 
+echo "== research follow-up after an approved plan =="
+# A compressible PDF: many repeated uncompressed objects that Ghostscript rewrites much smaller.
+python3 - "$TMP/big.pdf" <<'PY'
+import sys
+objs=[]; body=b"%PDF-1.4\n"; offsets=[]
+content=(b"BT /F1 12 Tf 72 720 Td (Turath research follow-up test) Tj ET\n"*400)
+def add(o):
+    global body
+    offsets.append(len(body)); body+=o
+add(b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n")
+add(b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n")
+add(b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n")
+add(b"4 0 obj<</Length %d>>stream\n"%len(content)+content+b"\nendstream endobj\n")
+add(b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n")
+xref=len(body)
+body+=b"xref\n0 6\n0000000000 65535 f \n"+b"".join(b"%010d 00000 n \n"%o for o in offsets)
+body+=b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n"%xref
+open(sys.argv[1],"wb").write(body)
+PY
+call GET /research-progress "$RES"; expect "researcher lists their approved plans" 200
+echo "$BODY" | grep -q "$PLAN" && ok "the approved plan is followed" || bad "progress list" "${BODY:0:200}"
+call GET "/research-progress/$PLAN" "$OTHER"; expect "another researcher cannot see it" 404
+call POST "/research-progress/$PLAN/updates" "$RES" '{"stage":"under_review","happened_on":"2026-01-10"}'; expect "the journal is required from submission on" 422
+echo "$BODY" | grep -q "journal_name:required" && ok "missing journal named" || bad "journal msg" "$BODY"
+call POST "/research-progress/$PLAN/updates" "$RES" '{"stage":"drafting","happened_on":"2099-01-01"}'; expect "a future date is refused" 422
+call POST "/research-progress/$PLAN/updates" "$RES" '{"stage":"drafting","percent":40,"note":"الفصل الأول","happened_on":"2026-01-10"}'; expect "researcher records drafting" 201
+[ "$(echo "$BODY" | jq_ "(d['data']['plan']['stage'], d['data']['plan']['percent'], d['data']['updates'][0]['on_behalf'])")" = "('drafting', 40, False)" ] && ok "the plan shows the new stage" || bad "stage" "$BODY"
+call POST "/research-progress/$PLAN/updates" "$SA" '{"stage":"submitted","percent":70,"journal_name":"Energy and Buildings","happened_on":"2026-02-01"}'; expect "scientific affairs updates on the researcher's behalf" 201
+UPD=$(echo "$BODY" | jq_ "d['data']['updates'][0]['id']")
+[ "$(echo "$BODY" | jq_ "d['data']['updates'][0]['on_behalf']")" = "True" ] && ok "an update by staff is marked on behalf" || bad "on behalf" "$BODY"
+[ "$(sqlv "SELECT COUNT(*) FROM notifications n JOIN users u ON u.id=n.user_id WHERE u.email='$RES_EMAIL' AND n.title_ar LIKE 'حُدّثت حالة بحثك%'")" -ge 1 ] && ok "the researcher is told about a staff update" || bad "behalf notice" "none"
+upload "/research-progress/updates/$UPD/file" "$RES" "$TMP/img.png"; expect "a progress attachment must be a PDF" 415
+upload "/research-progress/updates/$UPD/file" "$RES" "$TMP/big.pdf"; expect "the researcher attaches the submission letter" 200
+PFILE=$(echo "$BODY" | jq_ "d['data']['updates'][0]['file_id']")
+CODE=$(curl -s -o /dev/null -w "%{http_code}" "$API/portal/files/$PFILE" -H "Authorization: Bearer $OTHER"); [ "$CODE" = "404" ] && ok "another researcher cannot open it" || bad "progress file leak" "$CODE"
+[ "$(sqlv "SELECT original_size_bytes > size_bytes FROM portal_files WHERE id='$PFILE'")" = "t" ] && ok "the uploaded PDF was compressed" || bad "compression" "$(sqlv "SELECT size_bytes||'/'||COALESCE(original_size_bytes::text,'null') FROM portal_files WHERE id='$PFILE'")"
+call POST "/research-progress/$PLAN/updates" "$RES" '{"stage":"published","percent":10,"journal_name":"Energy and Buildings","happened_on":"2026-03-01"}'; expect "researcher records publication" 201
+[ "$(echo "$BODY" | jq_ "d['data']['plan']['percent']")" = "100" ] && ok "a published research is 100%" || bad "published pct" "$BODY"
+[ "$(sqlv "SELECT COUNT(*) FROM notifications n JOIN users u ON u.id=n.user_id WHERE u.email='$SA_EMAIL' AND n.title_ar='نُشر بحث من الخطة البحثية'")" -ge 1 ] && ok "scientific affairs is told of the publication" || bad "published notice" "none"
+call GET "/research-progress?stage=published" "$SA"
+echo "$BODY" | grep -q "$PLAN" && ok "staff filter by stage" || bad "stage filter" "${BODY:0:200}"
+call GET "/research-progress?stage=dreaming" "$SA"; expect "unknown stage filter refused" 422
+
+echo "== file manager =="
+call GET /admin/files "$SA"; expect "the file manager is the admin's" 403
+call GET "/admin/files?q=big.pdf" "$ADM"; expect "admin browses files" 200
+[ "$(echo "$BODY" | jq_ "any(f['link_type']=='progress' and f['link_id']=='$PLAN' for f in d['data']['items'])")" = "True" ] && ok "a file shows what it belongs to" || bad "file link" "${BODY:0:300}"
+[ "$(echo "$BODY" | jq_ "d['data']['saved_bytes'] > 0")" = "True" ] && ok "compression savings are reported" || bad "saved" "${BODY:0:200}"
+call GET "/admin/files?group=requests&limit=5" "$ADM"
+[ "$(echo "$BODY" | jq_ "all(f['link_type'] in ('request','unlinked') for f in d['data']['items']) and d['data']['total'] > 0")" = "True" ] && ok "filter by file type" || bad "group filter" "${BODY:0:300}"
+call GET "/admin/files?group=bogus" "$ADM"; expect "unknown file type refused" 422
+
 echo "== RIS sync admin (RIS not configured locally) =="
 call GET /admin/ris-sync "$SA"; expect "scientific affairs cannot open the RIS sync" 403
 call GET /admin/ris-sync "$ADM"; expect "admin reads the RIS sync status" 200

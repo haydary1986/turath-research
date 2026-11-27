@@ -79,9 +79,9 @@ func (h *PortalHandler) swapDirectorPhoto(r *http.Request, stored *storedFile, u
 	newID := ""
 	if stored != nil {
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, uploaded_by)
-			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-			RoleDirectorPhoto, stored.originalName, stored.storedName, stored.mimeType, stored.size, userID).Scan(&newID); err != nil {
+			INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, original_size_bytes, uploaded_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			RoleDirectorPhoto, stored.originalName, stored.storedName, stored.mimeType, stored.size, stored.originalSize, userID).Scan(&newID); err != nil {
 			return "", err
 		}
 	}

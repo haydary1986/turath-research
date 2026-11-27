@@ -75,6 +75,10 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 	})
 	portalH := handler.NewPortalHandler(db, cfg.Server.UploadDir, mail, cfg.Server.FrontendURL, journals)
 	adminMailH := handler.NewAdminMailHandler(mail, cfg.Server.FrontendURL)
+	// Daily reminders for research that is overdue or not updated (only with a database).
+	if db != nil {
+		go portalH.RunProgressReminders(context.Background())
+	}
 	risSyncH := handler.NewAdminRISSyncHandler(db, risEngine, cfg.RIS.Schedule, cfg.RIS.Interval)
 	// Role and organization come from the database (cached ~60 s per user), not the JWT.
 	identities := identity.NewCache(identityLoader(db), identity.DefaultTTL, time.Now)
@@ -198,6 +202,11 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 			r.Get("/activities/fs003.xlsx", portalH.ExportFS003)
 			r.Post("/activities", portalH.CreateActivity)
 			r.Put("/activities/{id}", portalH.UpdateActivity)
+			// ── Research follow-up after an approved plan ──
+			r.Get("/research-progress", portalH.ListResearchProgress)
+			r.Get("/research-progress/{id}", portalH.GetResearchProgress)
+			r.Post("/research-progress/{id}/updates", portalH.AddResearchProgress)
+			r.Post("/research-progress/updates/{updateId}/file", portalH.UploadProgressFile)
 			// ── Local agreements register ─────────
 			// Access is decided per caller inside (staff, the local-agreements responsibility, deans).
 			r.Get("/agreements", portalH.ListAgreements)
@@ -295,6 +304,7 @@ func newRouter(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client, journals
 				r.Use(adminOnly)
 				r.Get("/admin/users", adminUsersH.List)
 				r.Post("/admin/users", adminUsersH.Create)
+				r.Get("/admin/files", portalH.ListFiles)
 				r.Get("/admin/mail", adminMailH.Status)
 				r.Get("/admin/ris-sync", risSyncH.Status)
 				r.Post("/admin/ris-sync/runs", risSyncH.Start)

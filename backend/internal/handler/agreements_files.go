@@ -29,9 +29,9 @@ func (h *PortalHandler) UploadAgreementFile(w http.ResponseWriter, r *http.Reque
 	}
 	var fileID string
 	err := h.db.QueryRow(ctx, `
-		INSERT INTO portal_files (request_id, role, original_name, stored_name, mime_type, size_bytes, uploaded_by)
-		VALUES (NULL, $1, $2, $3, $4, $5, $6) RETURNING id`,
-		RoleAgreement, stored.originalName, stored.storedName, stored.mimeType, stored.size, user.UserID).Scan(&fileID)
+		INSERT INTO portal_files (request_id, role, original_name, stored_name, mime_type, size_bytes, original_size_bytes, uploaded_by)
+		VALUES (NULL, $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		RoleAgreement, stored.originalName, stored.storedName, stored.mimeType, stored.size, stored.originalSize, user.UserID).Scan(&fileID)
 	if err != nil {
 		h.removeStored(stored.storedName)
 		serverError(w, "Failed to save file", err)

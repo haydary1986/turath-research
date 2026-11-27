@@ -19,7 +19,8 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # ── Run Stage ─────────────────────────────────────
 FROM alpine:3.19
 
-RUN apk add --no-cache ca-certificates wget
+# ghostscript compresses uploaded PDFs (internal/service/filecompress).
+RUN apk add --no-cache ca-certificates wget ghostscript
 
 # Non-root user
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup

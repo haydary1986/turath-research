@@ -36,7 +36,7 @@ func (h *PortalHandler) UploadAnnouncementAttachment(w http.ResponseWriter, r *h
 		return
 	}
 
-	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, acceptAny)
+	stored, ok := h.storeUpload(w, r, portal.MaxAttachmentBytes, acceptPDF)
 	if !ok {
 		return
 	}
@@ -69,9 +69,9 @@ func (h *PortalHandler) swapAnnouncementFile(r *http.Request, id, userID string,
 	}
 	var newFile string
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, uploaded_by)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		RoleAnnouncement, stored.originalName, stored.storedName, stored.mimeType, stored.size, userID).Scan(&newFile); err != nil {
+		INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, original_size_bytes, uploaded_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		RoleAnnouncement, stored.originalName, stored.storedName, stored.mimeType, stored.size, stored.originalSize, userID).Scan(&newFile); err != nil {
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE announcements SET attachment_id = $2, updated_at = NOW() WHERE id = $1`, id, newFile); err != nil {

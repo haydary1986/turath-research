@@ -284,10 +284,10 @@ func (h *PortalHandler) UploadTemplateAsset(w http.ResponseWriter, r *http.Reque
 
 	var info attachmentInfo
 	err := h.db.QueryRow(ctx, `
-		INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, uploaded_by)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, original_size_bytes, uploaded_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, role, original_name, mime_type, size_bytes, uploaded_by, created_at
-	`, role, stored.originalName, stored.storedName, stored.mimeType, stored.size, user.UserID).
+	`, role, stored.originalName, stored.storedName, stored.mimeType, stored.size, stored.originalSize, user.UserID).
 		Scan(&info.ID, &info.Role, &info.OriginalName, &info.MimeType, &info.SizeBytes, &info.UploadedBy, &info.CreatedAt)
 	if err != nil {
 		h.removeStored(stored.storedName)

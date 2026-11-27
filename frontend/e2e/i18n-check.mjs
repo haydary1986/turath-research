@@ -57,6 +57,8 @@ const PORTAL_PATHS = [
   "/portal/new/appreciation_letter",
   "/portal/new/title_change",
   "/portal/agreements",
+  "/portal/research-progress",
+  "/portal/files",
   "/portal/ris-sync",
   "/portal/activities",
   "/portal/audit",
@@ -145,6 +147,8 @@ async function dynamicPaths(token) {
       publicPaths.push(`/verify/${detail.letter_id}`);
     }
   }
+  const plans = (await apiGet("/api/v1/research-progress", token)) ?? [];
+  if (plans[0]) portalPaths.push(`/portal/research-progress/${plans[0].id}`);
   const researchers = (await apiGet("/api/v1/researchers?limit=1", token)) ?? [];
   if (researchers[0]) portalPaths.push(`/researchers/${researchers[0].id}`, `/researchers/${researchers[0].id}/insights`);
   return { publicPaths, portalPaths };

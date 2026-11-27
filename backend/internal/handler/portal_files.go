@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/haydary1986/turath-research/backend/internal/model"
+	"github.com/haydary1986/turath-research/backend/internal/service/filecompress"
 	"github.com/haydary1986/turath-research/backend/internal/service/portal"
 )
 
@@ -28,7 +29,8 @@ type storedFile struct {
 	storedName   string
 	originalName string
 	mimeType     string
-	size         int64
+	size         int64 // stored size, after compression
+	originalSize int64 // size as uploaded
 }
 
 // uploadAccept is which sniffed file types an upload endpoint takes.
@@ -109,7 +111,15 @@ func (h *PortalHandler) storeUpload(w http.ResponseWriter, r *http.Request, maxB
 		}
 		return storedFile{}, false
 	}
-	return storedFile{storedName, sanitizeFilename(header.Filename), mimeType, written}, true
+	// Every upload is compressed in place when that makes it smaller; a failure keeps the
+	// original, so the upload itself never fails because of compression.
+	size := written
+	if res, err := filecompress.File(r.Context(), filepath.Join(h.uploadDir, storedName), mimeType); err != nil {
+		slog.Warn("portal: compression skipped", "stored_name", storedName, "error", err)
+	} else {
+		size = res.After
+	}
+	return storedFile{storedName, sanitizeFilename(header.Filename), mimeType, size, written}, true
 }
 
 func (h *PortalHandler) removeStored(storedName string) {
@@ -195,10 +205,10 @@ func (h *PortalHandler) UploadAttachment(w http.ResponseWriter, r *http.Request)
 
 	var info attachmentInfo
 	err = h.db.QueryRow(ctx, `
-		INSERT INTO portal_files (request_id, role, original_name, stored_name, mime_type, size_bytes, uploaded_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO portal_files (request_id, role, original_name, stored_name, mime_type, size_bytes, original_size_bytes, uploaded_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, role, original_name, mime_type, size_bytes, uploaded_by, created_at
-	`, rec.ID, role, stored.originalName, stored.storedName, stored.mimeType, stored.size, user.UserID).
+	`, rec.ID, role, stored.originalName, stored.storedName, stored.mimeType, stored.size, stored.originalSize, user.UserID).
 		Scan(&info.ID, &info.Role, &info.OriginalName, &info.MimeType, &info.SizeBytes, &info.UploadedBy, &info.CreatedAt)
 	if err != nil {
 		h.removeStored(stored.storedName)
@@ -242,6 +252,9 @@ func (h *PortalHandler) DownloadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	// Signed agreement copies are archive documents for the register's readers only.
 	if role == RoleAgreement && !h.mayReadAgreementFiles(ctx, w, r) {
+		return
+	}
+	if role == RoleProgress && !h.mayReadProgressFile(ctx, w, user, fileID) {
 		return
 	}
 

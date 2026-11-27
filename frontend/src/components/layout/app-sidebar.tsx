@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  FolderOpen,
+  LineChart,
   Handshake,
   ArrowLeftRight,
   LayoutDashboard,
@@ -173,6 +175,7 @@ export function AppSidebar() {
       title: pt("groupWork"),
       items: [
         ...(staff ? [] : [{ href: "/portal/requests", label: ui("myRequests"), icon: FilePlus2 }]),
+        { href: "/portal/research-progress", label: pt("researchProgress"), icon: LineChart },
         { href: "/portal/activities", label: pt("activities"), icon: CalendarDays },
         ...(seesAgreements ? [{ href: "/portal/agreements", label: pt("agreements"), icon: Handshake }] : []),
         { href: "/portal/profile", label: pt("profile"), icon: BookUser },
@@ -223,6 +226,7 @@ export function AppSidebar() {
               { href: "/portal/users", label: pt("users"), icon: UserCog },
               { href: "/portal/import", label: pt("import"), icon: FileUp },
               { href: "/portal/audit", label: pt("audit"), icon: ShieldCheck },
+              { href: "/portal/files", label: pt("files"), icon: FolderOpen },
               { href: "/portal/ris-sync", label: pt("risSync"), icon: ArrowLeftRight },
             ]
           : []),

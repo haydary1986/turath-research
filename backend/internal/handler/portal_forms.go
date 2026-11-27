@@ -83,8 +83,8 @@ func (h *PortalHandler) UploadFormTemplate(w http.ResponseWriter, r *http.Reques
 	var out formTemplate
 	err = tx.QueryRow(ctx, `
 		WITH f AS (
-			INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, uploaded_by)
-			VALUES ('form_template', $2, $3, $4, $5, $6)
+			INSERT INTO portal_files (role, original_name, stored_name, mime_type, size_bytes, original_size_bytes, uploaded_by)
+			VALUES ('form_template', $2, $3, $4, $5, $7, $6)
 			RETURNING id, original_name
 		), t AS (
 			INSERT INTO form_templates (kind, file_id, uploaded_by)
@@ -94,7 +94,7 @@ func (h *PortalHandler) UploadFormTemplate(w http.ResponseWriter, r *http.Reques
 			RETURNING kind, file_id, updated_at
 		)
 		SELECT t.kind, t.file_id, f.original_name, t.updated_at FROM t, f
-	`, kind, stored.originalName, stored.storedName, stored.mimeType, stored.size, user.UserID).
+	`, kind, stored.originalName, stored.storedName, stored.mimeType, stored.size, user.UserID, stored.originalSize).
 		Scan(&out.Kind, &out.FileID, &out.OriginalName, &out.UpdatedAt)
 	if err == nil && oldFileID != nil {
 		_, err = tx.Exec(ctx, `DELETE FROM portal_files WHERE id = $1`, *oldFileID)

@@ -118,7 +118,7 @@ export default function TrendingTopicsPage() {
             {snap.fields.map((f) => (
               <button key={f.name} type="button" onClick={() => setFilter({ field: filters.field === f.name ? "" : f.name })}
                 className={cn("rounded-full border px-3 py-1 text-sm", filters.field === f.name ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
-                <span dir="ltr">{f.name}</span> <span className="tabular-nums opacity-75">({f.recent})</span>
+                <Ltr>{f.name}</Ltr> <span className="tabular-nums opacity-75">({f.recent})</span>
               </button>
             ))}
           </div>
@@ -148,8 +148,8 @@ export default function TrendingTopicsPage() {
                     className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                     <span className={cn("rounded-lg p-2", style.tint)}><Icon className="size-4" aria-hidden /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium" dir="ltr">{topic.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground" dir="ltr">{topic.field} · {topic.subfield}</span>
+                      <Ltr className="block truncate font-medium">{topic.name}</Ltr>
+                      <Ltr className="block truncate text-xs text-muted-foreground">{topic.field} · {topic.subfield}</Ltr>
                     </span>
                     <span className="text-end text-sm tabular-nums">
                       <Ltr>{topic.recent} / {topic.previous}</Ltr>

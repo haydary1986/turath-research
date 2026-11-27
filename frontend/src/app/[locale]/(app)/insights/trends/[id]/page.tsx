@@ -51,8 +51,8 @@ export default function TrendTopicPage() {
         {t("title")}
       </Button>
       <div>
-        <h1 className="text-2xl font-bold" dir="ltr">{topic.name}</h1>
-        <p className="text-sm text-muted-foreground" dir="ltr">{topic.field} · {topic.subfield}</p>
+        <h1 className="text-2xl font-bold"><Ltr>{topic.name}</Ltr></h1>
+        <p className="text-sm text-muted-foreground"><Ltr>{topic.field} · {topic.subfield}</Ltr></p>
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="rounded-xl border bg-card p-4">
@@ -78,18 +78,18 @@ export default function TrendTopicPage() {
           <ol className="divide-y">
             {(topic.works ?? []).map((w) => (
               <li key={w.openalex} className="py-3">
-                <a href={w.url} target="_blank" rel="noopener noreferrer" dir="ltr"
+                <a href={w.url} target="_blank" rel="noopener noreferrer" dir="ltr" data-bidi=""
                   className="inline-flex items-start gap-1.5 font-medium text-primary hover:underline">
                   {w.title}
                   <ExternalLink className="mt-1 size-3.5 shrink-0" aria-hidden />
                 </a>
-                <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
-                  {w.year}{w.venue && <> · {w.venue}</>} · {t("citedBy", { count: w.citations })}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <Ltr>{w.year}{w.venue ? ` · ${w.venue}` : ""}</Ltr> · {t("citedBy", { count: w.citations })}
                 </p>
                 {w.authors && w.authors.length > 0 && (
-                  <p className="mt-0.5 text-xs" dir="ltr">{w.authors.join(", ")}</p>
+                  <p className="mt-0.5 text-xs"><Ltr>{w.authors.join(", ")}</Ltr></p>
                 )}
-                <a href={w.openalex} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:underline">
+                <a href={w.openalex} target="_blank" rel="noopener noreferrer" dir="ltr" data-bidi="" className="text-xs text-muted-foreground hover:underline">
                   OpenAlex
                 </a>
               </li>
